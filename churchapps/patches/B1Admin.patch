@@ -1,8 +1,8 @@
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
-index 7997eca..cd02907 100644
+index 7997eca..01ef598 100644
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,10 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,11 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -10,10 +10,11 @@ index 7997eca..cd02907 100644
  
  const PeoplePage = React.lazy(() => import("./people/PeoplePage").then((module) => ({ default: module.PeoplePage })));
 +const CgmiPage = React.lazy(() => import("./cgmi/CgmiPage").then((module) => ({ default: module.CgmiPage })));
++const CgmiMembersPage = React.lazy(() => import("./cgmi/MembersPage").then((module) => ({ default: module.MembersPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +110,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +111,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -21,22 +22,24 @@ index 7997eca..cd02907 100644
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -180,6 +183,7 @@ export const Authenticated: React.FC = () => {
+@@ -180,6 +184,8 @@ export const Authenticated: React.FC = () => {
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
++          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
            <Route path="/people/notes" element={<NotesPage />} />
            <Route path="/people/demographics" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <DemographicsPage /> : <Navigate to="/" replace />} />
            <Route path="/people/:id" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <PersonPage /> : <Navigate to="/" replace />} />
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100644
-index 0000000..31a62b0
+index 0000000..15b28fa
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,52 @@
 +import React from "react";
 +import { useQuery } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
 +import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Typography } from "@mui/material";
 +import { UserHelper } from "@churchapps/apphelper";
 +import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
@@ -64,6 +67,7 @@ index 0000000..31a62b0
 +  return (
 +    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 800 }}>
 +      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{text.title}</Typography>
++      {!noAccess && <Button component={Link} to="/cgmi/members" size="large" variant="outlined" sx={{ mb: 2 }}>{text.members.open}</Button>}
 +      {isPending && <Typography role="status">{text.loading}</Typography>}
 +      {error && (
 +        <Alert severity={noAccess ? "info" : "error"} action={noAccess ? undefined : <Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>
@@ -85,12 +89,274 @@ index 0000000..31a62b0
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/ImportMembers.tsx b/src/cgmi/ImportMembers.tsx
+new file mode 100644
+index 0000000..a30f411
+--- /dev/null
++++ b/src/cgmi/ImportMembers.tsx
+@@ -0,0 +1,133 @@
++import React from "react";
++import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, List, ListItem, ListItemText, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { cgmiFile, cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { text } from "./text";
++
++const t = text.members;
++interface Check { total: number; ready: number; problems: { row: number; field: string; message: string }[]; remainingCsv: string }
++interface ImportResult { id: string; status: keyof typeof t.status; importedRows: number; startedAt: string; startedBy?: string; canUndo?: boolean; alreadyImported?: boolean; peopleLeft?: number }
++
++const download = (content: Blob | string, name: string) => {
++  const url = URL.createObjectURL(typeof content === "string" ? new Blob([content], { type: "text/csv;charset=utf-8" }) : content);
++  const link = document.createElement("a");
++  link.href = url;
++  link.download = name;
++  link.click();
++  URL.revokeObjectURL(url);
++};
++
++/** Excel's plain "CSV" is not UTF-8. Reading it as Windows text keeps most letters; damaged ones are caught by the check. */
++const readFile = async (file: File) => {
++  const bytes = await file.arrayBuffer();
++  try {
++    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
++  } catch {
++    return new TextDecoder("windows-1252").decode(bytes);
++  }
++};
++
++const messageOf = (e: unknown) => (e instanceof CgmiError ? e.message : t.connection);
++const when = (iso: string) => new Date(iso).toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" });
++
++export const ImportMembers: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId;
++  const queryClient = useQueryClient();
++  const input = React.useRef<HTMLInputElement>(null);
++  const [file, setFile] = React.useState<{ name: string; csv: string } | null>(null);
++  const [check, setCheck] = React.useState<Check | null>(null);
++  const [busy, setBusy] = React.useState("");
++  const [notice, setNotice] = React.useState<{ severity: "success" | "error" | "warning"; message: string } | null>(null);
++  const [undoing, setUndoing] = React.useState<ImportResult | null>(null);
++  const history = useQuery<ImportResult[], Error>({ queryKey: ["cgmi-imports", branchId], queryFn: () => cgmiGet(base + "/member-imports"), retry: false });
++
++  const run = async (label: string, work: () => Promise<void>) => {
++    setBusy(label);
++    setNotice(null);
++    try {
++      await work();
++    } catch (e) {
++      setNotice({ severity: "error", message: messageOf(e) });
++    } finally {
++      setBusy("");
++      void queryClient.invalidateQueries({ queryKey: ["cgmi-imports", branchId] });
++      void queryClient.invalidateQueries({ queryKey: ["cgmi-missing", branchId] });
++    }
++  };
++  const checkFile = (chosen: { name: string; csv: string }) => run(t.checking, async () => setCheck(await cgmiPost<Check>(base + "/member-imports/check", { csv: chosen.csv })));
++  const choose = async (e: React.ChangeEvent<HTMLInputElement>) => {
++    const picked = e.target.files?.[0];
++    e.target.value = "";
++    if (!picked) return;
++    const chosen = { name: picked.name, csv: await readFile(picked) };
++    setFile(chosen);
++    setCheck(null);
++    await checkFile(chosen);
++  };
++  const doImport = () => run(t.importing, async () => {
++    const result = await cgmiPost<ImportResult>(base + "/member-imports", { csv: file!.csv, skipProblems: check!.problems.length > 0 });
++    setNotice({ severity: "success", message: result.alreadyImported ? t.already : t.done(result.importedRows) });
++    if (check!.problems.length === 0) setFile(null);
++    setCheck((c) => (c && c.problems.length ? { ...c, ready: 0 } : null));
++  });
++  const doUndo = (target: ImportResult) => run(t.undo, async () => {
++    setUndoing(null);
++    const result = await cgmiPost<ImportResult>(base + "/member-imports/" + target.id + "/undo");
++    setNotice(result.peopleLeft ? { severity: "warning", message: t.partlyUndone(result.peopleLeft) } : { severity: "success", message: t.undone });
++    setCheck(null);
++  });
++  const badRows = new Set(check?.problems.map((p) => p.row)).size;
++
++  return (
++    <Box component="section" sx={{ mb: 5 }}>
++      <Typography variant="h5" component="h2" gutterBottom>{t.importTitle}</Typography>
++      <Typography sx={{ mb: 2 }}>{t.steps}</Typography>
++      <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap", mb: 2 }}>
++        <Button size="large" variant="outlined" disabled={!!busy} onClick={() => void run(t.checking, async () => download(await cgmiFile("/member-import-template"), "cgmi-members.csv"))}>{t.template}</Button>
++        <Button size="large" variant="contained" disabled={!!busy} onClick={() => input.current?.click()}>{t.choose}</Button>
++        <input ref={input} type="file" accept=".csv,text/csv" hidden data-testid="cgmi-file" onChange={(e) => void choose(e)} />
++      </Box>
++      {busy && <Alert severity="info" role="status">{busy}</Alert>}
++      {notice && <Alert severity={notice.severity} sx={{ mb: 2 }} action={notice.severity === "error" && file && !check ? <Button size="large" onClick={() => void checkFile(file)}>{text.retry}</Button> : undefined}>{notice.message}</Alert>}
++      {file && check && (
++        <Box data-testid="cgmi-check">
++          <Typography sx={{ mb: 1 }}><b>{file.name}</b>{check.ready > 0 && <> · {t.ready(check.ready, check.total)}</>}</Typography>
++          {check.ready > 0 && <Button size="large" variant="contained" disabled={!!busy} sx={{ mb: 2 }} onClick={() => void doImport()}>{badRows ? t.importReady(check.ready) : t.importAll(check.ready)}</Button>}
++          {badRows > 0 && (
++            <>
++              <Typography variant="h6" component="h3">{t.problems(badRows)}</Typography>
++              <Button size="large" onClick={() => download(check.remainingCsv, "cgmi-members-to-fix.csv")}>{t.remaining}</Button>
++              <TableContainer sx={{ maxHeight: 400 }}>
++                <Table size="small" stickyHeader>
++                  <TableHead><TableRow><TableCell>{t.row}</TableCell><TableCell>{t.column}</TableCell><TableCell>{t.problem}</TableCell></TableRow></TableHead>
++                  <TableBody>
++                    {check.problems.slice(0, 200).map((p, i) => <TableRow key={i}><TableCell>{p.row}</TableCell><TableCell>{p.field.replace(/_/g, " ")}</TableCell><TableCell>{p.message}</TableCell></TableRow>)}
++                  </TableBody>
++                </Table>
++              </TableContainer>
++            </>
++          )}
++        </Box>
++      )}
++      {!!history.data?.length && (
++        <>
++          <Typography variant="h6" component="h3" sx={{ mt: 3 }}>{t.history}</Typography>
++          <List dense>
++            {history.data.map((h) => (
++              <ListItem key={h.id} divider secondaryAction={h.canUndo && <Button size="large" color="error" disabled={!!busy} onClick={() => setUndoing(h)}>{t.undo}</Button>}>
++                <ListItemText primary={when(h.startedAt) + " · " + t.done(h.importedRows)} secondary={[h.startedBy, t.status[h.status]].filter(Boolean).join(" · ")} />
++              </ListItem>
++            ))}
++          </List>
++        </>
++      )}
++      <Dialog open={!!undoing} onClose={() => setUndoing(null)}>
++        <DialogContent><DialogContentText>{undoing && t.undoQuestion(undoing.importedRows)}</DialogContentText></DialogContent>
++        <DialogActions>
++          <Button size="large" onClick={() => setUndoing(null)}>{t.cancel}</Button>
++          <Button size="large" color="error" onClick={() => undoing && void doUndo(undoing)}>{t.undoConfirm}</Button>
++        </DialogActions>
++      </Dialog>
++    </Box>
++  );
++};
+diff --git a/src/cgmi/MembersPage.tsx b/src/cgmi/MembersPage.tsx
+new file mode 100644
+index 0000000..775ead0
+--- /dev/null
++++ b/src/cgmi/MembersPage.tsx
+@@ -0,0 +1,28 @@
++import React from "react";
++import { useQuery } from "@tanstack/react-query";
++import { Alert, Box, Button, Typography } from "@mui/material";
++import { UserHelper } from "@churchapps/apphelper";
++import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
++import { ImportMembers } from "./ImportMembers";
++import { MissingConsent } from "./MissingConsent";
++import { text } from "./text";
++
++export const MembersPage: React.FC = () => {
++  const { data, error, isPending, refetch } = useQuery<Unit[], Error>({ queryKey: ["cgmi-units", UserHelper.user?.id], queryFn: () => cgmiGet<Unit[]>("/units"), retry: false });
++  const branch = data?.find((u) => u.churchappsChurchId && u.churchappsChurchId === UserHelper.currentUserChurch?.church?.id);
++  return (
++    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 900 }}>
++      <Typography variant="h4" component="h1">{text.members.title}</Typography>
++      {isPending && <Typography role="status">{text.loading}</Typography>}
++      {error && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data && !branch && <Alert severity="info">{text.members.notABranch}</Alert>}
++      {branch && (
++        <>
++          <Typography variant="h6" component="p" sx={{ mb: 3 }}>{branch.name}</Typography>
++          <ImportMembers key={"i" + branch.id} branchId={branch.id} />
++          <MissingConsent key={"m" + branch.id} branchId={branch.id} />
++        </>
++      )}
++    </Box>
++  );
++};
+diff --git a/src/cgmi/MissingConsent.tsx b/src/cgmi/MissingConsent.tsx
+new file mode 100644
+index 0000000..af0bd2d
+--- /dev/null
++++ b/src/cgmi/MissingConsent.tsx
+@@ -0,0 +1,83 @@
++import React from "react";
++import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, List, ListItem, ListItemText, TextField, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { text } from "./text";
++
++const t = text.members;
++const SHOWN = 50;
++interface Missing { personId: string; name: string; refused: boolean; needsGuardian: boolean }
++interface Wording { version: string; STORAGE: string; SMS: string; WHATSAPP: string }
++
++const toIso = (value: string) => {
++  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
++  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : null;
++};
++
++const RecordConsent: React.FC<{ branchId: string; person: Missing; onClose: () => void }> = ({ branchId, person, onClose }) => {
++  const queryClient = useQueryClient();
++  const wording = useQuery<Wording, Error>({ queryKey: ["cgmi-wording"], queryFn: () => cgmiGet("/consent-wording"), retry: false });
++  const [answer, setAnswer] = React.useState({ storage: false, sms: false, whatsapp: false });
++  const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" }));
++  const [guardianName, setGuardianName] = React.useState("");
++  const [error, setError] = React.useState("");
++  const [busy, setBusy] = React.useState(false);
++  const save = async () => {
++    const obtainedOn = toIso(date);
++    if (!obtainedOn) { setError(t.badDate); return; }
++    setBusy(true);
++    setError("");
++    try {
++      await cgmiPost("/branches/" + branchId + "/consents", { personId: person.personId, obtainedOn, ...answer, ...(guardianName.trim() ? { guardianName } : {}) });
++      await queryClient.invalidateQueries({ queryKey: ["cgmi-missing", branchId] });
++      onClose();
++    } catch (e) {
++      setError(e instanceof CgmiError ? e.message : text.failed);
++      setBusy(false);
++    }
++  };
++  const choices = [["storage", t.storage, "STORAGE"], ["sms", t.sms, "SMS"], ["whatsapp", t.whatsapp, "WHATSAPP"]] as const;
++  return (
++    <Dialog open fullWidth maxWidth="sm" onClose={onClose}>
++      <DialogTitle>{person.name}</DialogTitle>
++      <DialogContent>
++        {wording.data?.version.startsWith("DRAFT") && <Alert severity="warning" sx={{ mb: 2 }}>{t.draft}</Alert>}
++        {choices.map(([key, label, kind]) => (
++          <Box key={key} sx={{ mb: 1 }}>
++            <FormControlLabel label={label} disabled={key !== "storage" && !answer.storage} control={<Checkbox checked={answer[key]} onChange={(e) => setAnswer((a) => (key === "storage" && !e.target.checked ? { storage: false, sms: false, whatsapp: false } : { ...a, [key]: e.target.checked }))} />} />
++            <Typography variant="body2" sx={{ pl: 4, color: "text.secondary" }}>{wording.data?.[kind]}</Typography>
++          </Box>
++        ))}
++        <TextField fullWidth margin="normal" label={t.date} value={date} onChange={(e) => setDate(e.target.value)} />
++        {person.needsGuardian && <TextField fullWidth margin="normal" label={t.guardian} value={guardianName} onChange={(e) => setGuardianName(e.target.value)} />}
++        {error && <Alert severity="error">{error}</Alert>}
++      </DialogContent>
++      <DialogActions>
++        <Button size="large" onClick={onClose}>{t.cancel}</Button>
++        <Button size="large" variant="contained" disabled={busy || !wording.data} onClick={() => void save()}>{t.save}</Button>
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++export const MissingConsent: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const [person, setPerson] = React.useState<Missing | null>(null);
++  const { data, error, refetch } = useQuery<Missing[], Error>({ queryKey: ["cgmi-missing", branchId], queryFn: () => cgmiGet("/branches/" + branchId + "/consents/missing"), retry: false });
++  return (
++    <Box component="section">
++      <Typography variant="h5" component="h2" gutterBottom>{t.missingTitle}</Typography>
++      {error && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data && <Typography>{data.length ? t.missingHelp : t.noneMissing}</Typography>}
++      <List data-testid="cgmi-missing">
++        {data?.slice(0, SHOWN).map((m) => (
++          <ListItem key={m.personId} divider sx={{ flexWrap: "wrap", gap: 1 }}>
++            <ListItemText primary={m.name} secondary={m.refused ? t.refused : undefined} />
++            <Button size="large" onClick={() => setPerson(m)}>{t.record}</Button>
++          </ListItem>
++        ))}
++      </List>
++      {data && data.length > SHOWN && <Typography>{t.more(data.length - SHOWN)}</Typography>}
++      {person && <RecordConsent branchId={branchId} person={person} onClose={() => setPerson(null)} />}
++    </Box>
++  );
++};
 diff --git a/src/cgmi/cgmiApi.ts b/src/cgmi/cgmiApi.ts
 new file mode 100644
-index 0000000..081d43d
+index 0000000..bcfcca9
 --- /dev/null
 +++ b/src/cgmi/cgmiApi.ts
-@@ -0,0 +1,27 @@
+@@ -0,0 +1,30 @@
 +import { UserHelper } from "@churchapps/apphelper";
 +
 +const root = import.meta.env.VITE_CGMI_CORE_URL || "http://localhost:4000";
@@ -112,18 +378,21 @@ index 0000000..081d43d
 +  active: boolean;
 +}
 +
-+export const cgmiGet = async <T>(path: string): Promise<T> => {
-+  const response = await fetch(root + path, { headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || "") } });
-+  const body = await response.json().catch(() => null);
-+  if (!response.ok) throw new CgmiError(response.status, body?.error || "Error");
-+  return body as T;
++const send = async (path: string, init?: RequestInit): Promise<Response> => {
++  const response = await fetch(root + path, { ...init, headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || ""), ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
++  if (!response.ok) throw new CgmiError(response.status, (await response.json().catch(() => null))?.error || "Error");
++  return response;
 +};
++
++export const cgmiGet = async <T>(path: string): Promise<T> => (await send(path)).json();
++export const cgmiPost = async <T>(path: string, body?: unknown): Promise<T> => (await send(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) })).json();
++export const cgmiFile = async (path: string): Promise<Blob> => (await send(path)).blob();
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100644
-index 0000000..1c64290
+index 0000000..99f45df
 --- /dev/null
 +++ b/src/cgmi/text.ts
-@@ -0,0 +1,12 @@
+@@ -0,0 +1,56 @@
 +/** All CGMI wording in one place, ready for translation. */
 +export const text = {
 +  title: "CGMI branches",
@@ -134,6 +403,50 @@ index 0000000..1c64290
 +  retry: "Try again",
 +  inactive: "Closed",
 +  notLinked: "Not linked to ChurchApps",
++  members: {
++    open: "Members and consent",
++    title: "Members and consent",
++    notABranch: "The church you are signed in to is not one of your CGMI branches. Switch church, then try again.",
++    importTitle: "Import members",
++    steps: "Download the template, fill it in, and save it from Excel as “CSV UTF-8”. Write dates as DD/MM/YYYY. Nothing is saved until you confirm.",
++    template: "Download template",
++    choose: "Choose file",
++    checking: "Checking…",
++    importing: "Importing… This can take a minute. Keep this page open.",
++    ready: (ready: number, total: number) => `${ready} of ${total} rows are ready.`,
++    problems: (rows: number) => `${rows} rows need attention`,
++    row: "Row",
++    column: "Column",
++    problem: "Problem",
++    importAll: (n: number) => `Import ${n} members`,
++    importReady: (n: number) => `Import only the ${n} ready rows`,
++    remaining: "Download the rows that need fixing",
++    done: (n: number) => `${n} members imported.`,
++    already: "This file has already been imported. Nobody was added twice.",
++    connection: "The connection was lost. Your file is still here. Try again; nobody will be added twice.",
++    history: "Recent imports",
++    undo: "Undo",
++    undoQuestion: (n: number) => `This permanently deletes the ${n} people added by this import. Anything recorded about them since will be lost too.`,
++    undoConfirm: "Delete them",
++    cancel: "Cancel",
++    undone: "The import was undone.",
++    partlyUndone: (n: number) => `${n} people could not be removed. Check them by hand.`,
++    status: { RUNNING: "Not finished. Import the same file again to continue.", DONE: "Finished", UNDONE: "Undone", PARTLY_UNDONE: "Partly undone" },
++    missingTitle: "Members without consent",
++    missingHelp: "Ask each person, then record their answer here.",
++    noneMissing: "Everyone has agreed to their details being kept.",
++    refused: "Refused. Their details should be deleted.",
++    more: (n: number) => `…and ${n} more. They appear as you work through the list.`,
++    record: "Record answer",
++    storage: "Agrees that we keep their details",
++    sms: "Agrees to SMS",
++    whatsapp: "Agrees to WhatsApp",
++    date: "Date they answered (DD/MM/YYYY)",
++    badDate: "Write the date as DD/MM/YYYY.",
++    guardian: "Parent or guardian's name",
++    save: "Save",
++    draft: "Draft wording, not yet approved for real use"
++  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
 +};
 diff --git a/src/cgmi/useSessionRenewal.ts b/src/cgmi/useSessionRenewal.ts

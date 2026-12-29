@@ -10,11 +10,12 @@ export const CAN = {
   readUnits: [...ROLES],
   manageUnits: ["HQ_ADMIN"],
   manageRoles: ["HQ_ADMIN"],
+  manageMembers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"]
 } satisfies Record<string, Role[]>;
 
 export interface CurrentUser { id: string; displayName: string; roles: { role: Role; unitId: string; unitName: string }[] }
-declare module "express-serve-static-core" { interface Request { user: CurrentUser } }
+declare module "express-serve-static-core" { interface Request { user: CurrentUser; /** Only for passing the user's own login on to ChurchApps. */ churchApps: { token: string; churchId: string } } }
 
 export class HttpError extends Error {
   status: number;
@@ -27,9 +28,10 @@ export function authenticate(pool: pg.Pool, jwtSecret: string) {
   return async (req: Request, _res: Response, next: NextFunction) => {
     const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
     if (!token) throw new HttpError(401, "Please sign in.");
-    let churchappsId: unknown;
+    let churchappsId: unknown, churchId: unknown;
     try {
       const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"], requiredClaims: ["exp"] });
+      churchId = payload.churchId;
       if (payload.tokenType === "session") churchappsId = payload.id; // OAuth, public-site and other tokens are not logins
     } catch { /* handled below */ }
     if (typeof churchappsId !== "string" || !churchappsId) throw new HttpError(401, "Please sign in again.");
@@ -39,6 +41,7 @@ export function authenticate(pool: pg.Pool, jwtSecret: string) {
        WHERE u.churchapps_user_id = $1 AND NOT u.disabled ORDER BY ra.granted_at`, [churchappsId]);
     if (!rows[0]) throw new HttpError(403, "You have not been given access yet. Ask your HQ admin.");
     req.user = { id: rows[0].id, displayName: rows[0].display_name, roles: rows.map((r) => ({ role: r.role, unitId: r.unit_id, unitName: r.unit_name })) };
+    req.churchApps = { token, churchId: typeof churchId === "string" ? churchId : "" };
     next();
   };
 }

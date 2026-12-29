@@ -3,6 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { authenticate, CAN, HttpError, requireRole, ROLES } from "./access.ts";
 import { audit, transaction } from "./db.ts";
+import { memberRoutes } from "./members/routes.ts";
 
 const UNIT = `id, parent_id AS "parentId", level, name, churchapps_church_id AS "churchappsChurchId", active`;
 const ASSIGNMENT = `id, user_id AS "userId", unit_id AS "unitId", role, granted_at AS "grantedAt", revoked_at AS "revokedAt"`;
@@ -14,7 +15,7 @@ const unitChange = z.strictObject({ name: name.optional(), active: z.boolean().o
 const newAssignment = z.strictObject({ churchappsUserId: z.string().trim().min(1).max(64), displayName: name, unitId: uuid, role: z.enum(ROLES) });
 const auditQuery = z.object({ branchId: uuid.optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function createApp(options: { pool: pg.Pool; jwtSecret: string; allowedOrigins: string[] }) {
+export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; allowedOrigins: string[] }) {
   const { pool } = options;
   const app = express();
   app.disable("x-powered-by");
@@ -28,6 +29,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; allowedOr
   app.get("/health", async (_req, res) => { await pool.query("SELECT 1"); res.json({ ok: true }); });
 
   app.use(authenticate(pool, options.jwtSecret));
+  app.use(/^\/branches\/[^/]+\/member-imports/, express.json({ limit: "1mb" })); // files of up to 1,000 members
   app.use(express.json({ limit: "100kb" }));
 
   app.get("/me", (req, res) => { res.json(req.user); });
@@ -121,6 +123,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; allowedOr
        ORDER BY a.id DESC LIMIT $6`, [req.user.id, CAN.readAudit, isHq, q.branchId ?? null, q.before ?? null, q.limit]);
     res.json(rows);
   });
+
+  app.use(memberRoutes(pool, options.churchAppsUrl));
 
   app.use(() => { throw new HttpError(404, "Not found."); });
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

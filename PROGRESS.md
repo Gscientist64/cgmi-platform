@@ -11,8 +11,21 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - **ChurchApps changes:** self-join off, 1-hour branch tokens, background renewal. See `CHANGES_TO_CHURCHAPPS.md`.
 - **ChurchApps leak test:** a full admin of one branch tried 512 read routes and could not see another branch's private data, or change or delete 11 kinds of record.
 
+## Day 5: done (29/12/2026)
+
+- **CSV import:** 200 invented members in 50 families imported into one branch through the real ChurchApps in about 4 seconds, then undone. Problems are listed by row and column.
+- **Consent:** storage, SMS and WhatsApp are recorded separately, with date and wording version. Nobody is imported without storage consent, and children need a guardian's.
+- **Members and consent page** in B1Admin, checked in a browser at phone width.
+- 62 tests pass, including the wrong roles and the wrong branch being refused.
+
 ## Known gaps
 
+- **The consent wording is a draft.** Someone who knows Nigerian data protection law must approve it before real members are imported.
+- Undo permanently deletes the people it added, with anything recorded about them since. It works for 24 hours.
+- An import that ChurchApps refuses stays in the list as "Not finished", with nobody added.
+- When someone refuses consent, the page says their details should be deleted. Deleting them is still done by hand in ChurchApps.
+- Adding one member or family by hand uses the normal ChurchApps screens, which do not ask for consent. Those people then appear under "Members without consent".
+- The import has not been tried with a file saved by Excel itself, or on a real phone.
 - Roles are given through the API only. There is no screen for it yet.
 - Giving a role in cgmi-core does not give the matching role in ChurchApps. Both must be done, and removed, separately.
 - A user with a ChurchApps role but no linked person record sees "No church found for user". Link the person when giving the role.
@@ -22,6 +35,6 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - B1App does not renew branch tokens in the background.
 - Not deployed. Backups are planned for Day 13.
 
-## Next: Day 5
+## Next
 
-Members, families and CSV import. Done when 200 invented members import, with errors listed by row.
+The next item in `MVP_PLAN.md`. Write a plan and get approval first.

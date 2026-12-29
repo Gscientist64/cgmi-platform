@@ -26,6 +26,8 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **4. CGMI page.** New files in `src/cgmi/`, a route in `src/Authenticated.tsx` and a menu line in `src/components/Header.tsx`. Set `VITE_CGMI_CORE_URL` when building. It defaults to `http://localhost:4000`.
 
+**5. Members and consent page.** `/cgmi/members`, opened from the CGMI page: import members from CSV, undo an import, and record consent. New files `MembersPage.tsx`, `ImportMembers.tsx` and `MissingConsent.tsx` in `src/cgmi/`, and one more route in `src/Authenticated.tsx`.
+
 ## Known gap
 
 B1App (the member app) has no background renewal yet. It renews when opened, but a member who keeps it open for more than an hour may need to reopen it. Fix this before members use it.

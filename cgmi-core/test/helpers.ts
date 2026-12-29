@@ -12,7 +12,7 @@ export const key = new TextEncoder().encode(SECRET);
 export const token = (id: string, claims: object = {}, exp: string | number = "1h", signWith = key) =>
   new SignJWT({ id, tokenType: "session", ...claims }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(exp).sign(signWith);
 
-export async function setup() {
+export async function setup(churchAppsUrl = "http://127.0.0.1:9") {
   const ownerUrl = required("MIGRATION_DATABASE_URL"), name = "cgmi_test_" + randomBytes(5).toString("hex");
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();
@@ -21,7 +21,7 @@ export async function setup() {
   await migrate(at(ownerUrl));
   const owner = new pg.Pool({ connectionString: at(ownerUrl), max: 2 });
   const pool = new pg.Pool({ connectionString: at(required("DATABASE_URL")), max: 5 });
-  const server = createApp({ pool, jwtSecret: SECRET, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
+  const server = createApp({ pool, jwtSecret: SECRET, churchAppsUrl, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
