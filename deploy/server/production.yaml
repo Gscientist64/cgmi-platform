@@ -1,0 +1,105 @@
+# The whole system on one server. Settings come from .env in this folder. Only the web server can be reached from outside.
+name: ${COMPOSE_PROJECT_NAME:-cgmi}
+x-common: &common
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+x-core: &core
+  <<: *common
+  image: cgmi-core:${CGMI_VERSION:?}
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+services:
+  web:
+    <<: *common
+    image: cgmi-web:${CGMI_VERSION}
+    environment: { SITE: "${DOMAIN:?}", CHURCHAPPS: "api:8084", CGMI_CORE: "core:4000" }
+    ports: ["${HTTP_PORT:-80}:80", "${HTTPS_PORT:-443}:443"]
+    volumes: ["caddy-data:/data"]
+    networks: [front]
+    mem_limit: 256m
+  api:
+    <<: *common
+    image: cgmi-churchapps:${CGMI_VERSION}
+    environment:
+      CONTENT_ROOT: ${PUBLIC_URL:?}/api/content
+      B1ADMIN_ROOT: ${PUBLIC_URL}/admin
+      B1APP_ROOT: ${PUBLIC_URL}
+      MAIL_SYSTEM: ${MAIL_SYSTEM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+    volumes: ["api-data:/data", "api-content:/app/content", "keys:/keys"]
+    networks: [front]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    stop_grace_period: 60s
+    mem_limit: 1500m
+  core:
+    <<: *core
+    environment:
+      DATABASE_URL: postgres://cgmi_app:${DB_APP_PASSWORD:?}@db:5432/cgmi
+      CHURCHAPPS_API_URL: http://api:8084
+      CHURCHAPPS_JWT_SECRET_FILE: /keys/jwt
+      BACKUP_STATUS_FILE: /status/last-success
+      MESSAGING_LIVE: ${MESSAGING_LIVE:-}
+      SMS_TEST_NUMBERS: ${SMS_TEST_NUMBERS:-}
+      SMS_SENDER_ID: ${SMS_SENDER_ID:-}
+      BULKSMS_API_TOKEN: ${BULKSMS_API_TOKEN:-}
+      BULKSMS_API_URL: ${BULKSMS_API_URL:-}
+      BULKSMS_GATEWAY: ${BULKSMS_GATEWAY:-}
+      SMS_PRICE_KOBO: ${SMS_PRICE_KOBO:-}
+      SMS_DAILY_LIMIT_KOBO: ${SMS_DAILY_LIMIT_KOBO:-}
+    volumes: ["keys:/keys:ro", "./status:/status:ro"]
+    networks: [front, data]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+    mem_limit: 512m
+  # Runs once at each start: updates the database, then ends.
+  migrate:
+    <<: *core
+    restart: "no"
+    command: [node, scripts/migrate.ts]
+    environment: &owner
+      MIGRATION_DATABASE_URL: postgres://cgmi_owner:${DB_OWNER_PASSWORD:?}@db:5432/cgmi
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD}
+    networks: [data]
+    depends_on: { db: { condition: service_healthy } }
+  db:
+    <<: *common
+    image: postgres:17-alpine
+    environment: { POSTGRES_USER: cgmi_owner, POSTGRES_PASSWORD: "${DB_OWNER_PASSWORD}", POSTGRES_DB: cgmi, TZ: UTC }
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    networks: [data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U cgmi_owner -d cgmi"], interval: 2s, retries: 30 }
+    stop_grace_period: 60s
+    mem_limit: 768m
+  # Started only by backup.sh and restore.sh.
+  tools:
+    image: cgmi-tools:${CGMI_VERSION}
+    profiles: [tools]
+    environment: { PGHOST: db, PGUSER: cgmi_owner, PGPASSWORD: "${DB_OWNER_PASSWORD}", PGDATABASE: cgmi, BACKUP_PUBLIC_KEY: "${BACKUP_PUBLIC_KEY:-}", TZ: Africa/Lagos }
+    volumes: ["api-data:/data", "api-content:/content", "keys:/keys", "backup-work:/work", "./backups:/backups", "./status:/status"]
+    networks: [data]
+  check:
+    image: cgmi-churchapps:${CGMI_VERSION}
+    profiles: [tools]
+    user: root
+    command: [node, tools/selfhost/check.mjs]
+    volumes: ["backup-work:/work", "./check-databases.mjs:/app/tools/selfhost/check.mjs:ro"]
+    network_mode: none
+networks:
+  front:
+  data: { internal: true } # the database cannot reach the internet, nor be reached from it
+volumes:
+  api-data:
+  api-content:
+  keys:
+  db-data:
+  caddy-data:
+  backup-work:

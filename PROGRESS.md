@@ -56,11 +56,22 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 - After an update, an open page reloads itself once and gets the new version.
 - **Still to do:** the main tasks on a real cheap Android phone. Steps are in `deploy/README.md`.
 
+## Day 13, Part A: done. Part B, the real server: not started (29/12/2026)
+
+- **Backup restored successfully:** a backup of the full system with invented data was restored into a separate, empty one. All 347 tables matched, and sign-in, photos and branch separation worked. ChurchApps was stopped for 4 seconds.
+- **Refused as they should be:** restoring over existing data, a wrong key, a damaged backup file, and backing up a damaged database.
+- **Power cut, simulated** by killing every program at once: working again 10 seconds after starting.
+- **Security review:** see `SECURITY.md`. A gate now closes ChurchApps to anyone not signed in, except the sign-in addresses.
+- **Production setup** in `deploy/server`, with a guide. `/cgmi-api/status` reports a missing backup.
+- 157 tests pass. The leak test passes through the front door.
+- **Not tested:** a real server, HTTPS with a real domain, the nightly timer, start-up after a real restart, email, and backups with a real amount of data.
+
 ## Known gaps
 
 - With very long delays, opening a page takes about 19 seconds, because ChurchApps makes many small requests one after another when it starts.
 - Half-typed entries are not encrypted on the phone.
-- The app still loads fonts from Google, and a visit that included the People page also contacted Stripe.
+- The sign-in page shows "Email me a code", which does not work here. Nobody can choose a new password until email is set up.
+- The browser may contact only our address, so ChurchApps screens that use YouTube, Stripe, lessons or stock photos do not work.
 - B1App also contains ChurchApps' error reporting. Turn it off before members use it.
 - Reports have no member totals. cgmi-core can read a branch's members only while someone is signed in to that branch.
 - Giving is in MVP 2. ChurchApps still has its own donation screens. Do not use them for real gifts: they let recorded gifts be edited and deleted.
@@ -83,13 +94,13 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 - Giving a role in cgmi-core does not give the matching role in ChurchApps. Both must be done, and removed, separately.
 - A user with a ChurchApps role but no linked person record sees "No church found for user". Link the person when giving the role.
 - The leak test skips 81 routes that call outside services or hold shared content, and does not cover routes that search by POST. 14 routes gave errors for some requests, so they are only partly tested.
-- Anyone, without signing in, can read a branch's campus names, service times and fund names if they know its ID. ChurchApps does this for public church websites.
-- Any signed-in user can still create a new, empty church in ChurchApps. It gives no access to existing branches.
 - B1App does not renew branch tokens in the background.
-- Not deployed. Backups are planned for Day 13.
+- Not deployed. B1App is not in the production setup yet, and the gate must open what it needs.
 
 ## Next
 
-Finish Day 12 on a real phone. Then Day 13: security review, deploy, backup. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
+1. Day 13 Part B, once there is a server in Lagos, a domain name and an email sending account. Ask before touching the server.
+2. Finish Day 12 on a real phone.
+3. Day 14. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
 
 Still open from Days 7-8: a real send to test numbers, which needs the owner's BulkSMSNigeria account.

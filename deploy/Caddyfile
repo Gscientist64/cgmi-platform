@@ -1,21 +1,60 @@
-# One address for everything: the admin app, ChurchApps and cgmi-core. SITE is set in compose.yaml.
+# One address for everything: the admin app, ChurchApps and cgmi-core. SITE, CHURCHAPPS and CGMI_CORE are set by the compose files.
+# With a domain name as SITE, Caddy gets and renews the HTTPS certificate by itself.
 {
 	admin off
 }
 {$SITE} {
 	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy same-origin
+		Permissions-Policy "geolocation=(), microphone=(), payment=()"
+		-Server
+	}
 
 	handle_path /api/* {
-		# ChurchApps does not say so itself: phones must not store answers that hold people's details. Pictures may be kept.
-		@private not path /content/*
-		header @private ?Cache-Control "no-store"
-		reverse_proxy {$CHURCHAPPS}
+		# Live updates. A connection receives nothing until a signed-in request, checked below, joins it to something.
+		@socket {
+			path /
+			header Upgrade websocket
+		}
+		handle @socket {
+			reverse_proxy {$CHURCHAPPS}
+		}
+		handle {
+			# ChurchApps does not say so itself: phones must not store answers that hold people's details. Pictures may be kept.
+			@private not path /content/*
+			header @private ?Cache-Control "no-store"
+			# An uploaded file can never run as a page of ours, and other websites cannot read our answers.
+			header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+			header -Access-Control-Allow-Origin
+			@signin path /membership/users/*
+			request_body @signin {
+				max_size 100KB
+			}
+			@other not path /membership/users/*
+			request_body @other {
+				max_size 40MB
+			}
+			# cgmi-core decides what may pass: src/gate.ts. If it is down, nothing passes.
+			forward_auth {$CGMI_CORE} {
+				uri /gate
+			}
+			reverse_proxy {$CHURCHAPPS}
+		}
+	}
+	handle /cgmi-api/gate* {
+		respond 404
 	}
 	handle_path /cgmi-api/* {
 		reverse_proxy {$CGMI_CORE}
 	}
 	handle_path /admin/* {
 		root * /srv/admin
+		# The browser may contact this address only. This also switches off parts of ChurchApps that use Stripe, YouTube and other outside services.
+		header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		# File names in assets change with their content, so phones keep them and never ask again.
 		# A file that is gone after an update must be a plain 404, never the page, or a phone would store the wrong thing.
 		handle /assets/* {
@@ -26,10 +65,10 @@
 			}
 		}
 		handle {
-			@wording path /locales/* /apphelper/* /css/* /images/*
+			@wording path /locales/* /apphelper/* /css/* /images/* /fonts/*
 			header @wording Cache-Control "public, max-age=86400"
 			# The page itself is always asked for, so a new version is picked up at once.
-			@page not path /locales/* /apphelper/* /css/* /images/*
+			@page not path /locales/* /apphelper/* /css/* /images/* /fonts/*
 			header @page Cache-Control "no-cache"
 			try_files {path} /index.html
 			file_server {

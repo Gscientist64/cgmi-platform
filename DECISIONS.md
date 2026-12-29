@@ -180,3 +180,13 @@ Also found:
 - **B1App has Sentry too.** Check it before members use the member app.
 - **Still contacted:** Google for fonts, and Stripe during a visit that included the People page.
 - **Not changed:** ChurchApps' `sw.js`. Ordinary browser storage met the targets, so there was no need. Only code is stored. Answers holding people's details are marked "do not store".
+
+## 007: Lagos hosting, a gate in front of ChurchApps, and encrypted backups
+
+- **Decided:** 29/12/2026, as part of the approved Day 13 plan
+- **Hosting:** a server in Lagos. Law-firm guides say storing personal data abroad counts as a cross-border transfer, with extra legal steps such as a formal risk assessment. This is not legal advice. No provider is chosen or paid for yet.
+- **The gate:** about 100 ChurchApps addresses answer people who are not signed in. Instead of changing ChurchApps, Caddy asks cgmi-core about every request (`cgmi-core/src/gate.ts`). Closed unless listed, so new addresses in an update start closed. Cost: one more local request each time, and ChurchApps is unreachable when cgmi-core is down.
+- **Found by running it:** ChurchApps' main 2-day sign-in carries no type label, unlike its branch tokens. The gate accepts it, but cgmi-core's own data still needs a 1-hour branch token.
+- **Backups:** ChurchApps' guide says to stop it and copy all its storage together, so it stops for a few seconds each night. `age` encrypts with a public key. The private key never goes on the server.
+- **One release file** holds every program, built on the owner's computer. The server builds and downloads nothing, and going back means starting the previous version.
+- **Google fonts** are now ours, and the browser may contact only our address. This replaces the "still contacted" line in 006.

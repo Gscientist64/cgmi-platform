@@ -3,6 +3,8 @@ import type pg from "pg";
 import { z } from "zod";
 import { abilities, authenticate, CAN, HttpError, requireRole, ROLES } from "./access.ts";
 import { audit, transaction } from "./db.ts";
+import { gate } from "./gate.ts";
+import { status } from "./status.ts";
 import { headcountRoutes } from "./attendance/routes.ts";
 import { firstTimerRoutes } from "./first-timers/routes.ts";
 import type { SmsSetup } from "./messages/provider.ts";
@@ -20,7 +22,7 @@ const unitChange = z.strictObject({ name: name.optional(), active: z.boolean().o
 const newAssignment = z.strictObject({ churchappsUserId: z.string().trim().min(1).max(64), displayName: name, unitId: uuid, role: z.enum(ROLES) });
 const auditQuery = z.object({ branchId: uuid.optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; allowedOrigins: string[] }) {
+export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; allowedOrigins: string[]; /** Holds the time of the last good backup. */ backupFile?: string }) {
   const { pool } = options;
   const app = express();
   app.disable("x-powered-by");
@@ -32,6 +34,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
     next();
   });
   app.get("/health", async (_req, res) => { await pool.query("SELECT 1"); res.json({ ok: true }); });
+  app.get("/status", status(pool, options.churchAppsUrl, options.backupFile));
+  app.get("/gate", gate(pool, options.jwtSecret)); // for the web server only, which does not pass this address on from outside
 
   app.use(authenticate(pool, options.jwtSecret));
   app.use(/^\/branches\/[^/]+\/member-imports/, express.json({ limit: "1mb" })); // files of up to 1,000 members

@@ -32,26 +32,33 @@ export class HttpError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-/** Accepts a ChurchApps login. The token only says who the person is; what they may see comes from our own tables, read on every request. */
+/**
+ * Checks a ChurchApps login: signed with our key, not expired, and a real sign-in rather than an OAuth, public-site or other token.
+ * Our own data needs a branch token, which lasts an hour. "main" also accepts the 2-day main sign-in, which ChurchApps uses for choosing a branch.
+ * That one has no type and no permissions. The token given halfway through two-step sign-in looks like it, but names a purpose.
+ */
+export async function readLogin(authorization: string | undefined, jwtSecret: string, accept: "branch" | "main" = "branch"): Promise<{ token: string; id: string; churchId: string }> {
+  const token = /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
+  if (!token) throw new HttpError(401, "Please sign in.");
+  try {
+    const { payload } = await jwtVerify(token, new TextEncoder().encode(jwtSecret), { algorithms: ["HS256"], requiredClaims: ["exp"] });
+    const main = accept === "main" && ["tokenType", "churchId", "permissions", "purpose"].every((c) => payload[c] === undefined) && typeof payload.email === "string";
+    if ((payload.tokenType === "session" || main) && typeof payload.id === "string" && payload.id) return { token, id: payload.id, churchId: typeof payload.churchId === "string" ? payload.churchId : "" };
+  } catch { /* handled below */ }
+  throw new HttpError(401, "Please sign in again.");
+}
+
+/** The login only says who the person is; what they may see comes from our own tables, read on every request. */
 export function authenticate(pool: pg.Pool, jwtSecret: string) {
-  const key = new TextEncoder().encode(jwtSecret);
   return async (req: Request, _res: Response, next: NextFunction) => {
-    const token = /^Bearer (\S+)$/.exec(req.headers.authorization ?? "")?.[1];
-    if (!token) throw new HttpError(401, "Please sign in.");
-    let churchappsId: unknown, churchId: unknown;
-    try {
-      const { payload } = await jwtVerify(token, key, { algorithms: ["HS256"], requiredClaims: ["exp"] });
-      churchId = payload.churchId;
-      if (payload.tokenType === "session") churchappsId = payload.id; // OAuth, public-site and other tokens are not logins
-    } catch { /* handled below */ }
-    if (typeof churchappsId !== "string" || !churchappsId) throw new HttpError(401, "Please sign in again.");
+    const login = await readLogin(req.headers.authorization, jwtSecret);
     const { rows } = await pool.query(
       `SELECT u.id, u.display_name, ra.role, ra.unit_id, un.name AS unit_name
        FROM users u JOIN role_assignments ra ON ra.user_id = u.id AND ra.revoked_at IS NULL JOIN units un ON un.id = ra.unit_id
-       WHERE u.churchapps_user_id = $1 AND NOT u.disabled ORDER BY ra.granted_at`, [churchappsId]);
+       WHERE u.churchapps_user_id = $1 AND NOT u.disabled ORDER BY ra.granted_at`, [login.id]);
     if (!rows[0]) throw new HttpError(403, "You have not been given access yet. Ask your HQ admin.");
     req.user = { id: rows[0].id, displayName: rows[0].display_name, roles: rows.map((r) => ({ role: r.role, unitId: r.unit_id, unitName: r.unit_name })) };
-    req.churchApps = { token, churchId: typeof churchId === "string" ? churchId : "" };
+    req.churchApps = { token: login.token, churchId: login.churchId };
     next();
   };
 }

@@ -1,0 +1,6 @@
+[Unit]
+Description=CGMI nightly backup
+After=cgmi.service
+[Service]
+Type=oneshot
+ExecStart=/bin/bash @HERE@/backup.sh

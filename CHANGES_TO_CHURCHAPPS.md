@@ -34,9 +34,11 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **8. Weekly report and all-branches pages.** `/cgmi/report` and `/cgmi/all-branches`. New files `ReportPage.tsx` and `DashboardPage.tsx` in `src/cgmi/`, and two more routes in `src/Authenticated.tsx`. The CGMI page now shows only the buttons a person's role allows.
 
-**9. First screen on a slow phone.** `index.html` shows "Loading…" straight away and no longer waits for Google's fonts.
+**9. First screen on a slow phone.** `index.html` shows "Loading…" straight away and no longer waits for fonts. Fonts come from our own `deploy/fonts`, not from Google.
 
 **10. Half-typed forms.** New files `draft.ts` and `DraftNotice.tsx` in `src/cgmi/`, used by the headcount and first-timer forms.
+
+**Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 
 **Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.
 

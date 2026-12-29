@@ -1,24 +1,26 @@
 diff --git a/index.html b/index.html
-index 68e7390..b651892 100644
+index 68e7390..2afa93a 100644
 --- a/index.html
 +++ b/index.html
-@@ -10,13 +10,13 @@
+@@ -8,16 +8,9 @@
+     <link rel="manifest" href="/manifest.webmanifest" />
+     <meta name="apple-mobile-web-app-title" content="B1Admin" />
      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-     <link
-       href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap"
+-    <link
+-      href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap"
 -      rel="stylesheet"
-+      rel="stylesheet" media="print" onload="this.media='all'"
-     />
+-    />
++    <link rel="stylesheet" href="%BASE_URL%fonts/fonts.css" />
      <link rel="stylesheet" href="/css/all.css?v=1" />
      <link rel="stylesheet" href="/apphelper/css/styles.css"  />
-     <link
-       rel="stylesheet"
+-    <link
+-      rel="stylesheet"
 -      href="https://fonts.googleapis.com/icon?family=Material+Icons"
-+      href="https://fonts.googleapis.com/icon?family=Material+Icons" media="print" onload="this.media='all'"
-     />
+-    />
      <title>B1.church Admin</title>
      <style>
-@@ -25,11 +25,14 @@
+       button:focus-visible, a:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+@@ -25,11 +18,14 @@
          body { padding-bottom: env(safe-area-inset-bottom); }
          #site-toolbar { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
        }

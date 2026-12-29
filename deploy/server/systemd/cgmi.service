@@ -1,0 +1,12 @@
+[Unit]
+Description=CGMI, started again after a restart or power cut
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@HERE@
+ExecStart=/usr/bin/docker compose --env-file .env -f production.yaml up -d api web core
+[Install]
+WantedBy=multi-user.target

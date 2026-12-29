@@ -1,6 +1,9 @@
 # Web server
 
-Caddy puts everything on one address: the admin app at `/admin/`, ChurchApps at `/api/` and cgmi-core at `/cgmi-api/`. This is a test setup for one computer. Day 13 adds the real address.
+Caddy puts everything on one address: the admin app at `/admin/`, ChurchApps at `/api/` and cgmi-core at `/cgmi-api/`. cgmi-core decides which ChurchApps requests may pass.
+
+- **For a real server:** `bash deploy/release.sh <ChurchApps folder> <output folder>` builds one file with everything. Then follow `deploy/server/README.md`.
+- **Below:** a test setup for one computer.
 
 ## Run it
 
