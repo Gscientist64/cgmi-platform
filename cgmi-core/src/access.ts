@@ -11,6 +11,12 @@ export const CAN = {
   manageUnits: ["HQ_ADMIN"],
   manageRoles: ["HQ_ADMIN"],
   manageMembers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  recordHeadcount: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN", "FOLLOW_UP_WORKER"],
+  readHeadcount: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN", "FOLLOW_UP_WORKER"],
+  /** See everyone, assign, and remove details. */
+  manageFirstTimers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  /** Add, and work with those they added or were given. */
+  workFirstTimers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN", "FOLLOW_UP_WORKER"],
   readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"]
 } satisfies Record<string, Role[]>;
 
@@ -48,4 +54,20 @@ export function authenticate(pool: pg.Pool, jwtSecret: string) {
 
 export function requireRole(user: CurrentUser, roles: Role[]) {
   if (!user.roles.some((r) => roles.includes(r.role))) throw new HttpError(403, "You are not allowed to do this.");
+}
+
+export const mayIn = async (pool: pg.Pool, user: CurrentUser, branchId: string, roles: Role[]): Promise<boolean> =>
+  (await pool.query("SELECT $1::uuid IN (SELECT allowed_units($2, $3)) AS may", [branchId, user.id, roles])).rows[0].may;
+
+/** 404 for a branch the user cannot see at all, 403 for one they can see but not use this way. */
+export async function requireBranch(pool: pg.Pool, user: CurrentUser, branchId: string, roles: Role[]): Promise<{ active: boolean; church: string | null }> {
+  const { rows } = await pool.query("SELECT active, churchapps_church_id AS church FROM units WHERE id = $1 AND level = 'BRANCH' AND id IN (SELECT allowed_units($2, $3))", [branchId, user.id, CAN.readUnits]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  if (!(await mayIn(pool, user, branchId, roles))) throw new HttpError(403, "You are not allowed to do this.");
+  return rows[0];
+}
+export async function requireOpenBranch(...args: Parameters<typeof requireBranch>) {
+  const unit = await requireBranch(...args);
+  if (!unit.active) throw new HttpError(409, "This branch is closed.");
+  return unit;
 }

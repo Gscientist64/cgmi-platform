@@ -24,11 +24,12 @@ A role applies where it is held and to everything below it. Every request checks
 
 | Role | Held at | Can |
 |---|---|---|
-| HQ_ADMIN | HQ | See and change the tree, give and remove roles, read the whole audit log, import members and record consent in any branch |
-| REGIONAL_OVERSEER | National or Region | See the units below |
-| BRANCH_PASTOR | Branch | See the branch and its audit log, import members, record consent |
-| BRANCH_ADMIN | Branch | See the branch, import members, record consent |
-| FINANCE_OFFICER, FOLLOW_UP_WORKER, MEMBER | Branch | See the branch |
+| HQ_ADMIN | HQ | See and change the tree, give and remove roles, read the whole audit log, and do everything a branch admin can in any branch |
+| REGIONAL_OVERSEER | National or Region | See the units below and their headcounts |
+| BRANCH_PASTOR | Branch | See the branch and its audit log, and everything a branch admin can |
+| BRANCH_ADMIN | Branch | Import members, record consent, enter headcounts, manage first-timers |
+| FOLLOW_UP_WORKER | Branch | Enter headcounts, add first-timers, follow up those they added or were given |
+| FINANCE_OFFICER, MEMBER | Branch | See the branch |
 
 ## API
 
@@ -46,10 +47,21 @@ A role applies where it is held and to everything below it. Every request checks
 | `POST /branches/:id/member-imports/:importId/undo` | Remove the people that import added, within 24 hours |
 | `GET /branches/:id/consents/missing` | Members with no consent for storage |
 | `GET /branches/:id/consents?personId=`, `POST /branches/:id/consents` | One person's consent history, or a new answer |
+| `GET`, `POST /branches/:id/headcounts`, `PATCH .../:headcountId` | List, record and correct headcounts |
+| `GET`, `POST /branches/:id/first-timers` | List and add first-timers |
+| `GET .../:firstTimerId/history`, `POST .../status`, `/assign`, `/remove-details` | Follow-up |
+
+## Headcount and first-timers
+
+- The phone makes each entry's id, so an entry sent twice is saved once.
+- A correction must name the version it is correcting. This stops two people overwriting each other.
+- First-timers live here, not in ChurchApps. Their names and phones are only in `first_timers`. Never copy them into the audit log or `consents`, which cannot be erased.
+- "Remove details" erases the person and keeps the visit as a number.
+- When the consent wording changes, add the new version to `FIRST_TIMER_VERSIONS` and keep the old one while phones may still hold unsent entries.
 
 ## Members and consent
 
-- People and families live in ChurchApps. cgmi-core stores only consent records and import totals, never names or phones, except a guardian's name on a child's consent.
+- People and families live in ChurchApps. For members, cgmi-core stores only consent records and import totals, never names or phones, except a guardian's name on a child's consent.
 - Imports use the signed-in person's own ChurchApps login. They need a cgmi-core role above **and** permission to edit people in ChurchApps, and must be signed in to that branch.
 - A file may hold 1,000 rows. If one row in a family has a problem, the whole family waits.
 - If an import stops halfway, import the same file again. It continues without adding anyone twice.

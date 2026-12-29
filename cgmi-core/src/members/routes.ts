@@ -1,7 +1,7 @@
 import express, { type Request, type Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
-import { CAN, HttpError } from "../access.ts";
+import { CAN, HttpError, requireOpenBranch } from "../access.ts";
 import { audit, transaction } from "../db.ts";
 import { checkFile, COLUMNS, FileProblem, isUnder18, today } from "./check.ts";
 import { ChurchApps, isoDay } from "./churchapps.ts";
@@ -19,13 +19,7 @@ export function memberRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
   /** The branch must be open, within the user's reach for this job, and the one they are signed in to in ChurchApps. */
   async function open(req: Request): Promise<{ branchId: string; ca: ChurchApps }> {
     const branchId = uuid.parse(req.params.branchId);
-    const { rows } = await pool.query(
-      `SELECT level, active, churchapps_church_id AS church, id IN (SELECT allowed_units($2, $4)) AS may FROM units WHERE id = $1 AND id IN (SELECT allowed_units($2, $3))`,
-      [branchId, req.user.id, CAN.readUnits, CAN.manageMembers]);
-    const unit = rows[0];
-    if (!unit || unit.level !== "BRANCH") throw new HttpError(404, "Not found.");
-    if (!unit.may) throw new HttpError(403, "You are not allowed to do this.");
-    if (!unit.active) throw new HttpError(409, "This branch is closed.");
+    const unit = await requireOpenBranch(pool, req.user, branchId, CAN.manageMembers);
     if (!unit.church) throw new HttpError(409, "This branch is not linked to ChurchApps yet. Ask your HQ admin.");
     if (req.churchApps.churchId !== unit.church) throw new HttpError(409, "Switch to this branch first, then try again.");
     return { branchId, ca: new ChurchApps(churchAppsUrl, req.churchApps.token) };
@@ -58,7 +52,7 @@ export function memberRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
   // Members whose newest storage consent is missing or refused. Catches people added by hand in ChurchApps.
   router.get("/branches/:branchId/consents/missing", async (req, res) => {
     const { branchId, ca } = await open(req);
-    const { rows } = await pool.query("SELECT DISTINCT ON (churchapps_person_id) churchapps_person_id AS id, granted FROM consents WHERE branch_id = $1 AND kind = 'STORAGE' ORDER BY churchapps_person_id, id DESC", [branchId]);
+    const { rows } = await pool.query("SELECT DISTINCT ON (churchapps_person_id) churchapps_person_id AS id, granted FROM consents WHERE branch_id = $1 AND kind = 'STORAGE' AND churchapps_person_id IS NOT NULL ORDER BY churchapps_person_id, id DESC", [branchId]);
     const latest = new Map(rows.map((r) => [r.id, r.granted]));
     res.json((await ca.people()).filter((p) => latest.get(p.id) !== true).map((p) => ({
       personId: p.id, name: p.name?.display ?? "", refused: latest.get(p.id) === false, needsGuardian: p.householdRole === "Child" || (!!isoDay(p.birthDate) && isUnder18(isoDay(p.birthDate)!))

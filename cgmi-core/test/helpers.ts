@@ -42,6 +42,8 @@ export async function setup(churchAppsUrl = "http://127.0.0.1:9") {
   const close = async () => {
     await new Promise((r) => server.close(r));
     await pool.end(); await owner.end();
+    // The pools report closed slightly before PostgreSQL sees it. Dropping too early would cut a live connection.
+    for (let i = 0; i < 100 && (await admin.query("SELECT 1 FROM pg_stat_activity WHERE datname = $1", [name])).rowCount; i++) await new Promise((r) => setTimeout(r, 50));
     await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
     await admin.end();
   };

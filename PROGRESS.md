@@ -18,8 +18,21 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - **Members and consent page** in B1Admin, checked in a browser at phone width.
 - 62 tests pass, including the wrong roles and the wrong branch being refused.
 
+## Day 6: done (29/12/2026)
+
+- **Headcount:** men, women and children per service, with corrections kept in the audit log.
+- **First-timers:** details, consent, assignment, status history, and removing details.
+- **Lost connection:** entries wait on the phone and are sent once. Checked in a browser at phone width by cutting the connection, with and without a reload.
+- 88 tests pass, including wrong roles, the wrong branch, and a worker opening someone else's first-timer.
+
 ## Known gaps
 
+- A first-timer's name or phone cannot be corrected. Remove the details and add them again.
+- Entries waiting on a phone are not encrypted. They stay there until that person signs in again with a connection.
+- The CGMI pages do not open from scratch without a connection.
+- The first-timers list shows the newest 200.
+- A headcount's date or service cannot be changed after saving, only its numbers.
+- The CGMI page shows all its buttons to everyone. The server still refuses people without the right role.
 - **The consent wording is a draft.** Someone who knows Nigerian data protection law must approve it before real members are imported.
 - Undo permanently deletes the people it added, with anything recorded about them since. It works for 24 hours.
 - An import that ChurchApps refuses stays in the list as "Not finished", with nobody added.

@@ -28,6 +28,8 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **5. Members and consent page.** `/cgmi/members`, opened from the CGMI page: import members from CSV, undo an import, and record consent. New files `MembersPage.tsx`, `ImportMembers.tsx` and `MissingConsent.tsx` in `src/cgmi/`, and one more route in `src/Authenticated.tsx`.
 
+**6. Headcount and first-timers pages.** `/cgmi/headcount` and `/cgmi/first-timers`, opened from the CGMI page. New files in `src/cgmi/`: `HeadcountPage.tsx`, `FirstTimersPage.tsx`, `FirstTimerForm.tsx`, `BranchPage.tsx`, `UnsentList.tsx`, `unsent.ts` and `dates.ts`. Two more routes in `src/Authenticated.tsx`.
+
 ## Known gap
 
 B1App (the member app) has no background renewal yet. It renews when opened, but a member who keeps it open for more than an hour may need to reopen it. Fix this before members use it.

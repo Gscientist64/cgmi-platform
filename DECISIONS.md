@@ -147,3 +147,11 @@ Also found:
 - Only branch tokens were shortened to 1 hour. ChurchApps refuses to renew main sign-ins that last under 24 hours, so shortening everything would have kept signing people out.
 - The service connects with a limited database role that cannot delete rows or change the audit log.
 - This settles condition 3 of decision 001. B1App renewal is still open (see `CHANGES_TO_CHURCHAPPS.md`).
+
+## 003: First-timers and headcounts live in cgmi-core
+
+- **Decided:** 29/12/2026, as part of the approved Day 6 plan
+- ChurchApps keeps one number per session, so the men, women and children split needs our own table.
+- ChurchApps can hold guests as people, but anyone who may view people there sees all of them. A follow-up worker could not be limited to their own list.
+- Cost: cgmi-core now holds first-timers' names and phone numbers. They can be erased, and are kept out of the audit log.
+- A first-timer who joins must be added to ChurchApps as a member separately.

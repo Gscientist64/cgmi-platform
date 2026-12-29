@@ -1,8 +1,8 @@
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
-index 7997eca..01ef598 100644
+index 7997eca..e306938 100644
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,11 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,13 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -11,10 +11,12 @@ index 7997eca..01ef598 100644
  const PeoplePage = React.lazy(() => import("./people/PeoplePage").then((module) => ({ default: module.PeoplePage })));
 +const CgmiPage = React.lazy(() => import("./cgmi/CgmiPage").then((module) => ({ default: module.CgmiPage })));
 +const CgmiMembersPage = React.lazy(() => import("./cgmi/MembersPage").then((module) => ({ default: module.MembersPage })));
++const CgmiHeadcountPage = React.lazy(() => import("./cgmi/HeadcountPage").then((module) => ({ default: module.HeadcountPage })));
++const CgmiFirstTimersPage = React.lazy(() => import("./cgmi/FirstTimersPage").then((module) => ({ default: module.FirstTimersPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +111,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +113,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -22,21 +24,58 @@ index 7997eca..01ef598 100644
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -180,6 +184,8 @@ export const Authenticated: React.FC = () => {
+@@ -180,6 +186,10 @@ export const Authenticated: React.FC = () => {
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
++          <Route path="/cgmi/headcount" element={<CgmiHeadcountPage />} />
++          <Route path="/cgmi/first-timers" element={<CgmiFirstTimersPage />} />
 +          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
            <Route path="/people/notes" element={<NotesPage />} />
            <Route path="/people/demographics" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <DemographicsPage /> : <Navigate to="/" replace />} />
            <Route path="/people/:id" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <PersonPage /> : <Navigate to="/" replace />} />
+diff --git a/src/cgmi/BranchPage.tsx b/src/cgmi/BranchPage.tsx
+new file mode 100644
+index 0000000..f8d80f5
+--- /dev/null
++++ b/src/cgmi/BranchPage.tsx
+@@ -0,0 +1,29 @@
++import React from "react";
++import { useQuery } from "@tanstack/react-query";
++import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
++import { UserHelper } from "@churchapps/apphelper";
++import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
++import { text } from "./text";
++
++/** Page frame that picks the branch: the one signed in to if it is the user's, otherwise any they may see. */
++export const BranchPage: React.FC<{ title: string; children: (branchId: string) => React.ReactNode }> = ({ title, children }) => {
++  const [chosen, setChosen] = React.useState("");
++  const { data, error, isPending, refetch } = useQuery<Unit[], Error>({ queryKey: ["cgmi-units", UserHelper.user?.id], queryFn: () => cgmiGet<Unit[]>("/units"), retry: false });
++  const branches = (data || []).filter((u) => u.level === "BRANCH");
++  const branch = branches.find((b) => b.id === chosen) || branches.find((b) => b.churchappsChurchId && b.churchappsChurchId === UserHelper.currentUserChurch?.church?.id) || branches[0];
++  return (
++    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 700 }}>
++      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{title}</Typography>
++      {isPending && <Typography role="status">{text.loading}</Typography>}
++      {error && !data && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data && !branch && <Alert severity="info">{text.noBranch}</Alert>}
++      {branch && branches.length === 1 && <Typography variant="h6" component="p" sx={{ mb: 2 }}>{branch.name}</Typography>}
++      {branch && branches.length > 1 && (
++        <TextField select fullWidth label={text.branch} value={branch.id} onChange={(e) => setChosen(e.target.value)} sx={{ mb: 3 }}>
++          {branches.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
++        </TextField>
++      )}
++      {branch && <React.Fragment key={branch.id}>{children(branch.id)}</React.Fragment>}
++    </Box>
++  );
++};
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100644
-index 0000000..15b28fa
+index 0000000..05c2420
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,52 @@
+@@ -0,0 +1,58 @@
 +import React from "react";
 +import { useQuery } from "@tanstack/react-query";
 +import { Link } from "react-router-dom";
@@ -67,7 +106,13 @@ index 0000000..15b28fa
 +  return (
 +    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 800 }}>
 +      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{text.title}</Typography>
-+      {!noAccess && <Button component={Link} to="/cgmi/members" size="large" variant="outlined" sx={{ mb: 2 }}>{text.members.open}</Button>}
++      {!noAccess && (
++        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
++          <Button component={Link} to="/cgmi/headcount" size="large" variant="outlined">{text.headcount.open}</Button>
++          <Button component={Link} to="/cgmi/first-timers" size="large" variant="outlined">{text.firstTimers.open}</Button>
++          <Button component={Link} to="/cgmi/members" size="large" variant="outlined">{text.members.open}</Button>
++        </Box>
++      )}
 +      {isPending && <Typography role="status">{text.loading}</Typography>}
 +      {error && (
 +        <Alert severity={noAccess ? "info" : "error"} action={noAccess ? undefined : <Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>
@@ -89,6 +134,330 @@ index 0000000..15b28fa
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/FirstTimerForm.tsx b/src/cgmi/FirstTimerForm.tsx
+new file mode 100644
+index 0000000..80c27f2
+--- /dev/null
++++ b/src/cgmi/FirstTimerForm.tsx
+@@ -0,0 +1,73 @@
++import React from "react";
++import { Alert, Box, Button, Checkbox, FormControlLabel, TextField, Typography } from "@mui/material";
++import { useQuery } from "@tanstack/react-query";
++import { cgmiGet } from "./cgmiApi";
++import { todayText, toIso } from "./dates";
++import { text } from "./text";
++import { submitEntry } from "./unsent";
++
++const t = text.firstTimers;
++interface Wording { version: string; FIRST_TIMER: string; FIRST_TIMER_CHILD: string; SMS: string; WHATSAPP: string }
++const EMPTY = { name: "", phone: "", invitedBy: "", isChild: false, guardianName: "", guardianPhone: "", storage: false, sms: false, whatsapp: false };
++
++export const FirstTimerForm: React.FC<{ branchId: string; onSent: () => void }> = ({ branchId, onSent }) => {
++  const wording = useQuery<Wording, Error>({ queryKey: ["cgmi-wording"], queryFn: () => cgmiGet("/consent-wording"), retry: false });
++  const [f, setF] = React.useState(EMPTY);
++  const [date, setDate] = React.useState(todayText);
++  const [notice, setNotice] = React.useState<{ severity: "success" | "error" | "warning"; message: string } | null>(null);
++  const [busy, setBusy] = React.useState(false);
++  const set = (change: Partial<typeof EMPTY>) => setF((old) => ({ ...old, ...change }));
++  const field = (key: "name" | "phone" | "invitedBy" | "guardianName" | "guardianPhone", label: string) => (
++    <TextField fullWidth margin="normal" label={label} value={f[key]} onChange={(e) => set({ [key]: e.target.value })} slotProps={{ htmlInput: { maxLength: 120, autoComplete: "off", ...(key.toLowerCase().includes("phone") ? { inputMode: "tel" as const } : {}) } }} />
++  );
++  const consent = (key: "storage" | "sms" | "whatsapp", label: string, words?: string) => (
++    <Box sx={{ mb: 1 }}>
++      <FormControlLabel label={label} disabled={key !== "storage" && !f.storage} control={<Checkbox checked={f[key]} onChange={(e) => set(key === "storage" && !e.target.checked ? { storage: false, sms: false, whatsapp: false } : { [key]: e.target.checked })} />} />
++      <Typography variant="body2" sx={{ pl: 4, color: "text.secondary" }}>{words}</Typography>
++    </Box>
++  );
++  const save = async () => {
++    const visitedOn = toIso(date), name = f.name.trim(), phone = f.phone.trim(), invitedBy = f.invitedBy.trim(), guardianName = f.guardianName.trim(), guardianPhone = f.guardianPhone.trim();
++    const problem = !name ? t.needName : !visitedOn ? text.badDate : f.isChild && (!guardianName || !guardianPhone) ? t.needGuardian : !f.storage ? t.needConsent : (f.sms || f.whatsapp) && !f.isChild && !phone ? t.needPhone : "";
++    if (problem) { setNotice({ severity: "error", message: problem }); return; }
++    setBusy(true);
++    setNotice(null);
++    const id = crypto.randomUUID();
++    const body = {
++      id,
++      name,
++      visitedOn,
++      isChild: f.isChild,
++      storage: true,
++      sms: f.sms,
++      whatsapp: f.whatsapp,
++      wordingVersion: wording.data!.version,
++      ...(invitedBy ? { invitedBy } : {}),
++      ...(f.isChild ? { guardianName, guardianPhone } : phone ? { phone } : {})
++    };
++    const result = await submitEntry<{ samePhone: boolean }>({ id, kind: "firstTimer", branchId, path: "/branches/" + branchId + "/first-timers", label: name + " · " + date, body });
++    setBusy(false);
++    if (result.state === "refused") { setNotice({ severity: "error", message: result.message || text.unsent.full }); return; }
++    setF(EMPTY);
++    if (result.state === "waiting") { setNotice({ severity: "warning", message: text.unsent.kept }); return; }
++    setNotice(result.answer.samePhone ? { severity: "warning", message: t.samePhone } : { severity: "success", message: text.saved });
++    onSent();
++  };
++  return (
++    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} sx={{ mb: 4 }}>
++      <Typography variant="h5" component="h2">{t.add}</Typography>
++      <FormControlLabel label={t.isChild} control={<Checkbox checked={f.isChild} onChange={(e) => set({ isChild: e.target.checked, phone: "", guardianName: "", guardianPhone: "", storage: false, sms: false, whatsapp: false })} />} />
++      {field("name", t.name)}
++      {f.isChild ? <>{field("guardianName", t.guardianName)}{field("guardianPhone", t.guardianPhone)}</> : field("phone", t.phone)}
++      <TextField fullWidth margin="normal" label={t.visitedOn} value={date} onChange={(e) => setDate(e.target.value)} />
++      {field("invitedBy", t.invitedBy)}
++      {wording.data?.version.startsWith("DRAFT") && <Alert severity="warning" sx={{ my: 1 }}>{text.members.draft}</Alert>}
++      {wording.error && !wording.data && <Alert severity="error" action={<Button size="large" onClick={() => void wording.refetch()}>{text.retry}</Button>}>{text.failed}</Alert>}
++      {consent("storage", text.members.storage, f.isChild ? wording.data?.FIRST_TIMER_CHILD : wording.data?.FIRST_TIMER)}
++      {consent("sms", text.members.sms, wording.data?.SMS)}
++      {consent("whatsapp", text.members.whatsapp, wording.data?.WHATSAPP)}
++      <Button type="submit" fullWidth size="large" variant="contained" disabled={busy || !wording.data}>{text.save}</Button>
++      {notice && <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert>}
++    </Box>
++  );
++};
+diff --git a/src/cgmi/FirstTimersPage.tsx b/src/cgmi/FirstTimersPage.tsx
+new file mode 100644
+index 0000000..9585e31
+--- /dev/null
++++ b/src/cgmi/FirstTimersPage.tsx
+@@ -0,0 +1,104 @@
++import React from "react";
++import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Link, List, ListItem, ListItemText, MenuItem, TextField, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { fromIso } from "./dates";
++import { FirstTimerForm } from "./FirstTimerForm";
++import { text } from "./text";
++import { useUnsent } from "./unsent";
++import { UnsentList } from "./UnsentList";
++
++const t = text.firstTimers;
++type Status = keyof typeof t.statuses;
++interface FirstTimer {
++  id: string; name: string; phone: string | null; visitedOn: string; invitedBy: string | null; isChild: boolean; guardianName: string | null; guardianPhone: string | null;
++  status: Status; assignedTo: string | null; assigneeName: string | null
++}
++interface Answer { canAdd: boolean; canManage: boolean; workers: { id: string; name: string }[]; items: FirstTimer[] }
++interface HistoryRow { status: Status; changedAt: string; changedBy: string }
++
++const HistoryDialog: React.FC<{ path: string; name: string; onClose: () => void }> = ({ path, name, onClose }) => {
++  const { data, error } = useQuery<HistoryRow[], Error>({ queryKey: ["cgmi-history", path], queryFn: () => cgmiGet(path), retry: false, gcTime: 0 });
++  return (
++    <Dialog open fullWidth maxWidth="xs" onClose={onClose}>
++      <DialogTitle>{name}</DialogTitle>
++      <DialogContent>
++        {error && <Alert severity="error">{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++        <List dense>{data?.map((h, i) => <ListItem key={i} disableGutters><ListItemText primary={t.statuses[h.status]} secondary={new Date(h.changedAt).toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }) + " · " + h.changedBy} /></ListItem>)}</List>
++      </DialogContent>
++      <DialogActions><Button size="large" onClick={onClose}>{t.close}</Button></DialogActions>
++    </Dialog>
++  );
++};
++
++const FirstTimers: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/first-timers";
++  const queryClient = useQueryClient();
++  const { data, error, refetch } = useQuery<Answer, Error>({ queryKey: ["cgmi-first-timers", branchId], queryFn: () => cgmiGet(base), retry: false });
++  const refresh = () => queryClient.invalidateQueries({ queryKey: ["cgmi-first-timers", branchId] });
++  const unsent = useUnsent("firstTimer", branchId, () => void refresh());
++  const [notice, setNotice] = React.useState<{ severity: "success" | "error"; message: string } | null>(null);
++  const [busy, setBusy] = React.useState(false);
++  const [history, setHistory] = React.useState<FirstTimer | null>(null);
++  const [removing, setRemoving] = React.useState<FirstTimer | null>(null);
++  const change = async (person: FirstTimer, action: string, body: unknown, done: string) => {
++    setBusy(true);
++    setNotice(null);
++    try {
++      await cgmiPost(base + "/" + person.id + "/" + action, body);
++      setNotice({ severity: "success", message: done });
++    } catch (e) {
++      setNotice({ severity: "error", message: e instanceof CgmiError ? e.message : text.lost });
++    }
++    await refresh();
++    setBusy(false);
++  };
++  return (
++    <>
++      <UnsentList items={unsent.items} onSend={() => void unsent.send(true)} />
++      {error && !data && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data?.canAdd && <FirstTimerForm branchId={branchId} onSent={() => void refresh()} />}
++      {data && <Typography variant="h5" component="h2">{t.list}</Typography>}
++      {notice && <Alert severity={notice.severity} sx={{ my: 1 }} data-testid="cgmi-list-notice">{notice.message}</Alert>}
++      {data?.items.length === 0 && <Typography>{t.none}</Typography>}
++      <List data-testid="cgmi-first-timers">
++        {data?.items.map((p) => {
++          const phone = p.phone || p.guardianPhone;
++          const known = data.workers.some((w) => w.id === p.assignedTo);
++          return (
++            <ListItem key={p.id} divider disableGutters sx={{ display: "block", py: 2 }}>
++              <Typography sx={{ fontWeight: "bold" }}>{p.name}</Typography>
++              <Typography variant="body2">{[t.visited(fromIso(p.visitedOn)), p.invitedBy && t.invited(p.invitedBy), p.guardianName && t.guardian(p.guardianName)].filter(Boolean).join(" · ")}</Typography>
++              {phone && <Link href={"tel:" + phone} sx={{ display: "inline-block", py: 1, fontSize: 18 }}>{phone}</Link>}
++              <Box sx={{ display: "flex", gap: 1, mt: 1, flexWrap: "wrap" }}>
++                <TextField select size="small" label={t.status} value={p.status} disabled={busy} onChange={(e) => void change(p, "status", { status: e.target.value }, text.saved)} sx={{ flex: "1 1 140px" }}>
++                  {(Object.keys(t.statuses) as Status[]).map((s) => <MenuItem key={s} value={s}>{t.statuses[s]}</MenuItem>)}
++                </TextField>
++                {data.canManage && (
++                  <TextField select size="small" label={t.assignedTo} value={p.assignedTo || "none"} disabled={busy} onChange={(e) => void change(p, "assign", { userId: e.target.value === "none" ? null : e.target.value }, text.saved)} sx={{ flex: "1 1 140px" }}>
++                    <MenuItem value="none">{t.nobody}</MenuItem>
++                    {data.workers.map((w) => <MenuItem key={w.id} value={w.id}>{w.name}</MenuItem>)}
++                    {p.assignedTo && !known && <MenuItem value={p.assignedTo} disabled>{t.noLongerHere(p.assigneeName || "")}</MenuItem>}
++                  </TextField>
++                )}
++              </Box>
++              <Button size="large" onClick={() => setHistory(p)}>{t.history}</Button>
++              {data.canManage && <Button size="large" color="error" disabled={busy} onClick={() => setRemoving(p)}>{t.remove}</Button>}
++            </ListItem>
++          );
++        })}
++      </List>
++      {history && <HistoryDialog path={base + "/" + history.id + "/history"} name={history.name} onClose={() => setHistory(null)} />}
++      <Dialog open={!!removing} onClose={() => setRemoving(null)}>
++        <DialogContent><DialogContentText>{removing && t.removeQuestion(removing.name)}</DialogContentText></DialogContent>
++        <DialogActions>
++          <Button size="large" onClick={() => setRemoving(null)}>{text.cancel}</Button>
++          <Button size="large" color="error" onClick={() => { if (removing) void change(removing, "remove-details", {}, t.removed); setRemoving(null); }}>{t.removeConfirm}</Button>
++        </DialogActions>
++      </Dialog>
++    </>
++  );
++};
++
++export const FirstTimersPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <FirstTimers branchId={branchId} />}</BranchPage>;
+diff --git a/src/cgmi/HeadcountPage.tsx b/src/cgmi/HeadcountPage.tsx
+new file mode 100644
+index 0000000..28ef99c
+--- /dev/null
++++ b/src/cgmi/HeadcountPage.tsx
+@@ -0,0 +1,129 @@
++import React from "react";
++import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, List, ListItem, ListItemText, MenuItem, TextField, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPatch, CgmiError } from "./cgmiApi";
++import { fromIso, todayText, toIso } from "./dates";
++import { text } from "./text";
++import { submitEntry, useUnsent } from "./unsent";
++import { UnsentList } from "./UnsentList";
++
++const t = text.headcount;
++type Service = keyof typeof t.services;
++type Counts = { men: string; women: string; children: string };
++interface Headcount { id: string; heldOn: string; service: Service; specialName: string | null; men: number; women: number; children: number; total: number; version: number }
++interface Notice { severity: "success" | "error" | "warning"; message: string }
++
++const GROUPS = ["men", "women", "children"] as const;
++const EMPTY: Counts = { men: "", women: "", children: "" };
++const toNumbers = (c: Counts) => (GROUPS.every((g) => /^\d{1,6}$/.test(c[g].trim())) ? { men: Number(c.men), women: Number(c.women), children: Number(c.children) } : null);
++const nameOf = (h: { service: Service; specialName?: string | null }) => h.specialName || t.services[h.service];
++
++const CountFields: React.FC<{ value: Counts; onChange: (c: Counts) => void }> = ({ value, onChange }) => (
++  <>
++    <Box sx={{ display: "flex", gap: 1, my: 2 }}>
++      {GROUPS.map((g) => (
++        <TextField key={g} label={t[g]} value={value[g]} onChange={(e) => onChange({ ...value, [g]: e.target.value.replace(/\D/g, "").slice(0, 6) })} slotProps={{ htmlInput: { inputMode: "numeric", style: { fontSize: 24, textAlign: "center" } } }} sx={{ flex: 1 }} />
++      ))}
++    </Box>
++    <Typography variant="h5" component="p" aria-live="polite" sx={{ mb: 2 }}>{t.total}: {GROUPS.reduce((sum, g) => sum + Number(value[g] || 0), 0)}</Typography>
++  </>
++);
++
++const Correct: React.FC<{ base: string; item: Headcount; onClose: () => void; onChanged: () => void }> = ({ base, item, onClose, onChanged }) => {
++  const [counts, setCounts] = React.useState<Counts>({ men: String(item.men), women: String(item.women), children: String(item.children) });
++  const [error, setError] = React.useState("");
++  const [busy, setBusy] = React.useState(false);
++  const save = async () => {
++    const numbers = toNumbers(counts);
++    if (!numbers) { setError(t.whole); return; }
++    setBusy(true);
++    try {
++      await cgmiPatch(base + "/" + item.id, { version: item.version, ...numbers });
++      onChanged();
++      onClose();
++    } catch (e) {
++      setError(e instanceof CgmiError ? e.message : text.lost);
++      setBusy(false);
++      onChanged();
++    }
++  };
++  return (
++    <Dialog open fullWidth maxWidth="xs" onClose={onClose}>
++      <DialogTitle>{fromIso(item.heldOn)} · {nameOf(item)}</DialogTitle>
++      <DialogContent><CountFields value={counts} onChange={setCounts} />{error && <Alert severity="error">{error}</Alert>}</DialogContent>
++      <DialogActions>
++        <Button size="large" onClick={onClose}>{text.cancel}</Button>
++        <Button size="large" variant="contained" disabled={busy} onClick={() => void save()}>{text.save}</Button>
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++const Headcounts: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/headcounts";
++  const queryClient = useQueryClient();
++  const { data, error, refetch } = useQuery<{ canRecord: boolean; items: Headcount[] }, Error>({ queryKey: ["cgmi-headcounts", branchId], queryFn: () => cgmiGet(base), retry: false });
++  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-headcounts", branchId] });
++  const unsent = useUnsent("headcount", branchId, refresh);
++  const [date, setDate] = React.useState(todayText);
++  const [service, setService] = React.useState<Service>("SUNDAY_1");
++  const [specialName, setSpecialName] = React.useState("");
++  const [counts, setCounts] = React.useState(EMPTY);
++  const [notice, setNotice] = React.useState<Notice | null>(null);
++  const [busy, setBusy] = React.useState(false);
++  const [correcting, setCorrecting] = React.useState<Headcount | null>(null);
++
++  const save = async () => {
++    const heldOn = toIso(date), numbers = toNumbers(counts), name = specialName.trim();
++    const problem = !heldOn ? text.badDate : !numbers ? t.whole : service === "SPECIAL" && !name ? t.needName : "";
++    if (problem) { setNotice({ severity: "error", message: problem }); return; }
++    setBusy(true);
++    setNotice(null);
++    const id = crypto.randomUUID();
++    const special = service === "SPECIAL" ? { specialName: name } : {};
++    const result = await submitEntry<Headcount>({ id, kind: "headcount", branchId, path: base, label: date + " · " + nameOf({ service, ...special }), body: { id, heldOn, service, ...special, ...numbers } });
++    setBusy(false);
++    if (result.state === "refused") { setNotice({ severity: "error", message: result.message || text.unsent.full }); return; }
++    setCounts(EMPTY);
++    setSpecialName("");
++    setNotice(result.state === "sent" ? { severity: "success", message: text.saved } : { severity: "warning", message: text.unsent.kept });
++    if (result.state === "sent") refresh();
++  };
++
++  return (
++    <>
++      <UnsentList items={unsent.items} onSend={() => void unsent.send(true)} />
++      {error && !data && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data?.canRecord && (
++        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} sx={{ mb: 4 }}>
++          <TextField fullWidth margin="normal" label={text.date} value={date} onChange={(e) => setDate(e.target.value)} />
++          <TextField select fullWidth margin="normal" label={t.service} value={service} onChange={(e) => setService(e.target.value as Service)}>
++            {(Object.keys(t.services) as Service[]).map((s) => <MenuItem key={s} value={s}>{t.services[s]}</MenuItem>)}
++          </TextField>
++          {service === "SPECIAL" && <TextField fullWidth margin="normal" label={t.specialName} value={specialName} onChange={(e) => setSpecialName(e.target.value)} slotProps={{ htmlInput: { maxLength: 80 } }} />}
++          <CountFields value={counts} onChange={setCounts} />
++          <Button type="submit" fullWidth size="large" variant="contained" disabled={busy}>{text.save}</Button>
++          {notice && <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert>}
++        </Box>
++      )}
++      {data && (
++        <>
++          <Typography variant="h5" component="h2">{t.recent}</Typography>
++          {data.items.length === 0 && <Typography>{t.none}</Typography>}
++          <List data-testid="cgmi-headcounts">
++            {data.items.map((h) => (
++              <ListItem key={h.id} divider disableGutters sx={{ gap: 1 }}>
++                <ListItemText primary={fromIso(h.heldOn) + " · " + nameOf(h) + " · " + h.total} secondary={t.split(h.men, h.women, h.children)} />
++                {data.canRecord && <Button size="large" onClick={() => setCorrecting(h)}>{t.correct}</Button>}
++              </ListItem>
++            ))}
++          </List>
++        </>
++      )}
++      {correcting && <Correct base={base} item={correcting} onClose={() => setCorrecting(null)} onChanged={refresh} />}
++    </>
++  );
++};
++
++export const HeadcountPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <Headcounts branchId={branchId} />}</BranchPage>;
 diff --git a/src/cgmi/ImportMembers.tsx b/src/cgmi/ImportMembers.tsx
 new file mode 100644
 index 0000000..a30f411
@@ -264,14 +633,15 @@ index 0000000..775ead0
 +};
 diff --git a/src/cgmi/MissingConsent.tsx b/src/cgmi/MissingConsent.tsx
 new file mode 100644
-index 0000000..af0bd2d
+index 0000000..72431fd
 --- /dev/null
 +++ b/src/cgmi/MissingConsent.tsx
-@@ -0,0 +1,83 @@
+@@ -0,0 +1,79 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, List, ListItem, ListItemText, TextField, Typography } from "@mui/material";
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
 +import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { toIso, todayText } from "./dates";
 +import { text } from "./text";
 +
 +const t = text.members;
@@ -279,16 +649,11 @@ index 0000000..af0bd2d
 +interface Missing { personId: string; name: string; refused: boolean; needsGuardian: boolean }
 +interface Wording { version: string; STORAGE: string; SMS: string; WHATSAPP: string }
 +
-+const toIso = (value: string) => {
-+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
-+  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : null;
-+};
-+
 +const RecordConsent: React.FC<{ branchId: string; person: Missing; onClose: () => void }> = ({ branchId, person, onClose }) => {
 +  const queryClient = useQueryClient();
 +  const wording = useQuery<Wording, Error>({ queryKey: ["cgmi-wording"], queryFn: () => cgmiGet("/consent-wording"), retry: false });
 +  const [answer, setAnswer] = React.useState({ storage: false, sms: false, whatsapp: false });
-+  const [date, setDate] = React.useState(() => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" }));
++  const [date, setDate] = React.useState(todayText);
 +  const [guardianName, setGuardianName] = React.useState("");
 +  const [error, setError] = React.useState("");
 +  const [busy, setBusy] = React.useState(false);
@@ -351,12 +716,41 @@ index 0000000..af0bd2d
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/UnsentList.tsx b/src/cgmi/UnsentList.tsx
+new file mode 100644
+index 0000000..4a30ab3
+--- /dev/null
++++ b/src/cgmi/UnsentList.tsx
+@@ -0,0 +1,23 @@
++import React from "react";
++import { Alert, Box, Button, Typography } from "@mui/material";
++import { discard, type Unsent } from "./unsent";
++import { text } from "./text";
++
++const t = text.unsent;
++
++export const UnsentList: React.FC<{ items: Unsent[]; onSend: () => void }> = ({ items, onSend }) => {
++  if (!items.length) return null;
++  return (
++    <Alert severity="warning" sx={{ mb: 3 }} data-testid="cgmi-unsent">
++      <Typography component="h2" sx={{ fontWeight: "bold" }}>{t.title(items.length)}</Typography>
++      <Typography variant="body2">{t.help}</Typography>
++      {items.map((e) => (
++        <Box key={e.id} sx={{ mt: 1 }}>
++          {e.label}
++          {e.problem && <Typography color="error">{e.problem} <Button size="large" color="error" onClick={() => window.confirm(t.discardQuestion) && discard(e.id)}>{t.discard}</Button></Typography>}
++        </Box>
++      ))}
++      <Button size="large" variant="outlined" sx={{ mt: 1 }} onClick={onSend}>{t.sendNow}</Button>
++    </Alert>
++  );
++};
 diff --git a/src/cgmi/cgmiApi.ts b/src/cgmi/cgmiApi.ts
 new file mode 100644
-index 0000000..bcfcca9
+index 0000000..6b59608
 --- /dev/null
 +++ b/src/cgmi/cgmiApi.ts
-@@ -0,0 +1,30 @@
+@@ -0,0 +1,33 @@
 +import { UserHelper } from "@churchapps/apphelper";
 +
 +const root = import.meta.env.VITE_CGMI_CORE_URL || "http://localhost:4000";
@@ -379,20 +773,36 @@ index 0000000..bcfcca9
 +}
 +
 +const send = async (path: string, init?: RequestInit): Promise<Response> => {
-+  const response = await fetch(root + path, { ...init, headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || ""), ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
++  const response = await fetch(root + path, { signal: AbortSignal.timeout(init?.method ? 180000 : 30000), ...init, headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || ""), ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
 +  if (!response.ok) throw new CgmiError(response.status, (await response.json().catch(() => null))?.error || "Error");
 +  return response;
 +};
 +
 +export const cgmiGet = async <T>(path: string): Promise<T> => (await send(path)).json();
 +export const cgmiPost = async <T>(path: string, body?: unknown): Promise<T> => (await send(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) })).json();
++export const cgmiPatch = async <T>(path: string, body: unknown): Promise<T> => (await send(path, { method: "PATCH", body: JSON.stringify(body) })).json();
++/** For entries that can wait on the phone: gives up early on a dead connection, because sending again is safe. */
++export const cgmiPostSoon = async <T>(path: string, body: unknown): Promise<T> => (await send(path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).json();
 +export const cgmiFile = async (path: string): Promise<Blob> => (await send(path)).blob();
+diff --git a/src/cgmi/dates.ts b/src/cgmi/dates.ts
+new file mode 100644
+index 0000000..8ab7a8f
+--- /dev/null
++++ b/src/cgmi/dates.ts
+@@ -0,0 +1,7 @@
++/** DD/MM/YYYY to YYYY-MM-DD, or null. */
++export const toIso = (value: string) => {
++  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
++  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : null;
++};
++export const fromIso = (iso: string) => iso.split("-").reverse().join("/");
++export const todayText = () => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" });
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100644
-index 0000000..99f45df
+index 0000000..2c827ce
 --- /dev/null
 +++ b/src/cgmi/text.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,123 @@
 +/** All CGMI wording in one place, ready for translation. */
 +export const text = {
 +  title: "CGMI branches",
@@ -447,7 +857,180 @@ index 0000000..99f45df
 +    save: "Save",
 +    draft: "Draft wording, not yet approved for real use"
 +  },
++  branch: "Branch",
++  date: "Date (DD/MM/YYYY)",
++  badDate: "Write the date as DD/MM/YYYY.",
++  save: "Save",
++  cancel: "Cancel",
++  saved: "Saved.",
++  noBranch: "There is no branch here for you yet. Ask your HQ admin.",
++  lost: "The connection was lost. Nothing was changed. Try again.",
++  unsent: {
++    kept: "No connection. This is kept on this phone and will be sent when the connection returns.",
++    title: (n: number) => (n === 1 ? "1 entry not sent yet" : `${n} entries not sent yet`),
++    help: "Keep this page open, or come back to it when you have a connection.",
++    sendNow: "Send now",
++    discard: "Discard",
++    discardQuestion: "Discard this entry? It has not been saved anywhere else.",
++    full: "This phone could not keep a copy. Stay on this page until it is saved."
++  },
++  headcount: {
++    open: "Headcount",
++    title: "Headcount",
++    service: "Service",
++    services: { SUNDAY_1: "Sunday, first service", SUNDAY_2: "Sunday, second service", SUNDAY_3: "Sunday, third service", MIDWEEK: "Midweek", SPECIAL: "Special service" },
++    specialName: "Name of the special service",
++    men: "Men",
++    women: "Women",
++    children: "Children",
++    total: "Total",
++    whole: "Enter men, women and children as whole numbers. Use 0 for none.",
++    needName: "Enter the name of the special service.",
++    recent: "Recent headcounts",
++    none: "No headcounts yet.",
++    correct: "Correct",
++    split: (men: number, women: number, children: number) => `${men} men, ${women} women, ${children} children`
++  },
++  firstTimers: {
++    open: "First-timers",
++    title: "First-timers",
++    add: "Add a first-timer",
++    name: "Full name",
++    phone: "Phone number",
++    visitedOn: "Visit date (DD/MM/YYYY)",
++    invitedBy: "Invited by (optional)",
++    isChild: "Under 18",
++    guardianName: "Parent or guardian's name",
++    guardianPhone: "Parent or guardian's phone",
++    needConsent: "They must agree before we can keep their details. If they do not, count them in the headcount only.",
++    needName: "Enter their name.",
++    needGuardian: "A child needs a parent or guardian's name and phone.",
++    needPhone: "Messages need a phone number.",
++    samePhone: "Saved. This phone number is already recorded for someone else here. That is fine for a family; otherwise check for a double entry.",
++    list: "People to follow up",
++    none: "Nobody to follow up yet.",
++    visited: (date: string) => "Visited " + date,
++    invited: (name: string) => "Invited by " + name,
++    guardian: (name: string) => "Parent or guardian: " + name,
++    status: "Status",
++    statuses: { NEW: "New", CONTACTED: "Contacted", NO_ANSWER: "No answer", VISITED: "Visited", JOINED: "Joined", NOT_INTERESTED: "Not interested" },
++    assignedTo: "Assigned to",
++    nobody: "Nobody yet",
++    noLongerHere: (name: string) => name + " (no longer works here)",
++    history: "History",
++    remove: "Remove details",
++    removeQuestion: (name: string) => `This erases the name and phone number of ${name} for good. The visit is still counted.`,
++    removeConfirm: "Erase details",
++    removed: "Details removed.",
++    close: "Close"
++  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
++};
+diff --git a/src/cgmi/unsent.ts b/src/cgmi/unsent.ts
+new file mode 100644
+index 0000000..6daa298
+--- /dev/null
++++ b/src/cgmi/unsent.ts
+@@ -0,0 +1,100 @@
++import React from "react";
++import { UserHelper } from "@churchapps/apphelper";
++import { cgmiPostSoon, CgmiError } from "./cgmiApi";
++
++/**
++ * Entries waiting for a connection. Each has an id made here, so the server saves it once however often it is sent.
++ * They are kept per signed-in user, hold only what was typed, and are wiped as soon as the server has them.
++ */
++export interface Unsent { id: string; kind: "headcount" | "firstTimer"; branchId: string; path: string; label: string; body: { id: string; [key: string]: unknown }; problem?: string }
++
++const EVERY_MS = 30 * 1000;
++const CHANGED = "cgmi-unsent-changed";
++const key = () => "cgmi-unsent:" + (UserHelper.user?.id || "");
++
++export const readUnsent = (): Unsent[] => {
++  try {
++    const list = JSON.parse(localStorage.getItem(key()) || "[]");
++    return Array.isArray(list) ? list : [];
++  } catch {
++    return [];
++  }
++};
++const write = (list: Unsent[]): boolean => {
++  try {
++    if (list.length) localStorage.setItem(key(), JSON.stringify(list));
++    else localStorage.removeItem(key());
++    return true;
++  } catch {
++    return false;
++  } finally {
++    window.dispatchEvent(new Event(CHANGED));
++  }
++};
++export const discard = (id: string) => { write(readUnsent().filter((e) => e.id !== id)); };
++
++/** No answer, a server fault or an expired sign-in can pass. Anything else needs a person to look at it. */
++const canWait = (e: unknown) => !(e instanceof CgmiError) || e.status >= 500 || e.status === 401 || e.status === 429;
++
++export type SendResult<T> = { state: "sent"; answer: T } | { state: "waiting" } | { state: "refused"; message: string };
++
++/** Keeps a copy first, then sends. A refusal goes back to the form, which still holds everything typed. */
++export const submitEntry = async <T>(entry: Unsent): Promise<SendResult<T>> => {
++  const kept = write([...readUnsent(), entry]);
++  try {
++    const answer = await cgmiPostSoon<T>(entry.path, entry.body);
++    discard(entry.id);
++    return { state: "sent", answer };
++  } catch (e) {
++    if (canWait(e) && kept) return { state: "waiting" };
++    discard(entry.id);
++    return { state: "refused", message: e instanceof CgmiError ? e.message : "" };
++  }
++};
++
++let sending = false;
++const sendAll = async (retryRefused: boolean): Promise<number> => {
++  if (sending) return 0;
++  sending = true;
++  let sent = 0;
++  const owner = key();
++  try {
++    for (const entry of readUnsent().filter((e) => retryRefused || !e.problem)) {
++      if (key() !== owner) break;
++      try {
++        await cgmiPostSoon(entry.path, entry.body);
++        discard(entry.id);
++        sent++;
++      } catch (e) {
++        if (canWait(e)) break;
++        write(readUnsent().map((x) => (x.id === entry.id ? { ...x, problem: (e as CgmiError).message } : x)));
++      }
++    }
++  } finally {
++    sending = false;
++  }
++  return sent;
++};
++
++export const useUnsent = (kind: Unsent["kind"], branchId: string, onSent: () => void) => {
++  const [items, setItems] = React.useState<Unsent[]>(readUnsent);
++  const done = React.useRef(onSent);
++  React.useEffect(() => { done.current = onSent; });
++  const send = React.useCallback(async (retryRefused = false) => { if (await sendAll(retryRefused)) done.current(); }, []);
++  React.useEffect(() => {
++    const refresh = () => setItems(readUnsent());
++    const retry = () => void send();
++    window.addEventListener(CHANGED, refresh);
++    window.addEventListener("storage", refresh);
++    window.addEventListener("online", retry);
++    const timer = window.setInterval(retry, EVERY_MS);
++    retry();
++    return () => {
++      window.removeEventListener(CHANGED, refresh);
++      window.removeEventListener("storage", refresh);
++      window.removeEventListener("online", retry);
++      window.clearInterval(timer);
++    };
++  }, [send]);
++  return { items: items.filter((e) => e.kind === kind && e.branchId === branchId), send };
 +};
 diff --git a/src/cgmi/useSessionRenewal.ts b/src/cgmi/useSessionRenewal.ts
 new file mode 100644
