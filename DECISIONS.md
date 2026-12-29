@@ -138,3 +138,12 @@ Also found:
 - CSV import of members, and family records.
 - Every API route for leaks between branches. Only the routes named above were tested, so Days 3-4 still need the full Branch A / Branch B test.
 - Whether the 3-line B1Admin change stays easy to carry through upstream updates.
+
+## 002: Login and access between ChurchApps and cgmi-core
+
+- **Decided:** 29/12/2026, as part of the approved Days 3-4 plan
+- cgmi-core checks the ChurchApps token itself with the shared signing secret, and uses it only to learn who the person is. What they may see comes from cgmi-core tables, read on every request.
+- Permissions inside the ChurchApps token, and its church ID, are ignored.
+- Only branch tokens were shortened to 1 hour. ChurchApps refuses to renew main sign-ins that last under 24 hours, so shortening everything would have kept signing people out.
+- The service connects with a limited database role that cannot delete rows or change the audit log.
+- This settles condition 3 of decision 001. B1App renewal is still open (see `CHANGES_TO_CHURCHAPPS.md`).
