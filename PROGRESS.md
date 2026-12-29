@@ -32,8 +32,18 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - Checked in a browser at phone width through the real ChurchApps, with the practice sender.
 - **Still to do:** a send to test numbers, or the provider's sandbox. Needs the owner's BulkSMSNigeria account.
 
+## Day 11: done (29/12/2026)
+
+- **Weekly branch report and all-branches page,** built from what branches enter. Nobody submits a report.
+- HQ totals equal the sum of the branch reports: tested for every figure over four weeks, and checked in a browser.
+- 147 tests pass. The service answered for 200 invented branches in 24 ms on this computer.
+- A regional overseer can sign in and sees only their own area. They need an account in at least one ChurchApps branch to sign in.
+- The CGMI page now shows only the buttons a person's role allows.
+
 ## Known gaps
 
+- Reports have no member totals. cgmi-core can read a branch's members only while someone is signed in to that branch.
+- The all-branches answer is about 74 KB for 200 branches. Turn on compression when deploying (Day 13).
 - Giving is in MVP 2. ChurchApps still has its own donation screens. Do not use them for real gifts: they let recorded gifts be edited and deleted.
 - The provider code was written from public documentation and tested against a stand-in, never against BulkSMSNigeria itself.
 - Under-18s get no SMS, so a guardian who agreed for a child first-timer is not messaged either.
@@ -44,7 +54,6 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - The CGMI pages do not open from scratch without a connection.
 - The first-timers list shows the newest 200.
 - A headcount's date or service cannot be changed after saving, only its numbers.
-- The CGMI page shows all its buttons to everyone. The server still refuses people without the right role.
 - **The consent wording is a draft.** Someone who knows Nigerian data protection law must approve it before real members are imported.
 - Undo permanently deletes the people it added, with anything recorded about them since. It works for 24 hours.
 - An import that ChurchApps refuses stays in the list as "Not finished", with nobody added.
@@ -62,4 +71,6 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 
 ## Next
 
-Day 11: branch report and HQ dashboard. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
+Day 12: mobile pass on a cheap Android phone and slow 3G. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
+
+Still open from Days 7-8: a real send to test numbers, which needs the owner's BulkSMSNigeria account.

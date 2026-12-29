@@ -18,6 +18,9 @@ export const CAN = {
   /** Add, and work with those they added or were given. */
   workFirstTimers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN", "FOLLOW_UP_WORKER"],
   sendMessages: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  readReports: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  /** All branches the user oversees, side by side. */
+  readDashboard: ["HQ_ADMIN", "REGIONAL_OVERSEER"],
   readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"]
 } satisfies Record<string, Role[]>;
 
@@ -52,6 +55,9 @@ export function authenticate(pool: pg.Pool, jwtSecret: string) {
     next();
   };
 }
+
+/** What the screens may show. Only a convenience: every request is still checked. */
+export const abilities = (user: CurrentUser) => Object.entries(CAN).filter(([, roles]) => user.roles.some((r) => (roles as Role[]).includes(r.role))).map(([name]) => name);
 
 export function requireRole(user: CurrentUser, roles: Role[]) {
   if (!user.roles.some((r) => roles.includes(r.role))) throw new HttpError(403, "You are not allowed to do this.");

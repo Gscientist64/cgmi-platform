@@ -25,7 +25,7 @@ A role applies where it is held and to everything below it. Every request checks
 | Role | Held at | Can |
 |---|---|---|
 | HQ_ADMIN | HQ | See and change the tree, give and remove roles, read the whole audit log, and do everything a branch admin can in any branch |
-| REGIONAL_OVERSEER | National or Region | See the units below and their headcounts |
+| REGIONAL_OVERSEER | National or Region | See the units below, their headcounts and weekly reports |
 | BRANCH_PASTOR | Branch | See the branch and its audit log, and everything a branch admin can |
 | BRANCH_ADMIN | Branch | Import members, record consent, enter headcounts, manage first-timers, send SMS |
 | FOLLOW_UP_WORKER | Branch | Enter headcounts, add first-timers, follow up those they added or were given |
@@ -36,7 +36,7 @@ A role applies where it is held and to everything below it. Every request checks
 | Request | Purpose |
 |---|---|
 | `GET /health` | Service and database are up (no login needed) |
-| `GET /me` | The signed-in user and their roles |
+| `GET /me` | The signed-in user, their roles, and what the screens may show them |
 | `GET /units`, `GET /units/:id` | Units the user may see. Others answer 404 |
 | `POST /units`, `PATCH /units/:id` | Add, rename, close or link a unit |
 | `GET /role-assignments`, `POST /role-assignments`, `POST /role-assignments/:id/revoke` | List, give and remove roles |
@@ -53,6 +53,15 @@ A role applies where it is held and to everything below it. Every request checks
 | `GET /branches/:id/messages`, `POST .../messages/preview`, `POST .../messages/:messageId/confirm` | History, check people and cost, send |
 | `GET .../message-groups`, `GET .../message-suggestions` | ChurchApps groups; birthdays today and first-timers to welcome |
 | `POST .../opt-outs`, `POST .../sms-settings` | Stop messages to a number; set the number people call to stop |
+| `GET /branches/:id/report?week=`, `GET /reports/week?week=` | One branch's week; all branches the user oversees |
+
+## Weekly reports
+
+- Nothing is stored. Reports are worked out from headcounts, first-timers and SMS each time, so corrections show at once.
+- A week runs Monday to Sunday, Lagos time. `week` may be any day in it. Without it, the week of the latest Sunday is used.
+- Both reports use the same query (`weekFigures`), so the total always equals the sum of the branches. Add new figures there.
+- Reports hold numbers only: never names, phones or message text.
+- SMS counts leave out practice messages and those marked UNKNOWN. The cost is the provider's figure, or our estimate when it gave none.
 
 ## SMS
 

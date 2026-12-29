@@ -1,8 +1,8 @@
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
-index 7997eca..ce4fbd6 100644
+index 7997eca..9498ef6 100644
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,14 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,16 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -14,10 +14,12 @@ index 7997eca..ce4fbd6 100644
 +const CgmiHeadcountPage = React.lazy(() => import("./cgmi/HeadcountPage").then((module) => ({ default: module.HeadcountPage })));
 +const CgmiFirstTimersPage = React.lazy(() => import("./cgmi/FirstTimersPage").then((module) => ({ default: module.FirstTimersPage })));
 +const CgmiMessagesPage = React.lazy(() => import("./cgmi/MessagesPage").then((module) => ({ default: module.MessagesPage })));
++const CgmiReportPage = React.lazy(() => import("./cgmi/ReportPage").then((module) => ({ default: module.ReportPage })));
++const CgmiDashboardPage = React.lazy(() => import("./cgmi/DashboardPage").then((module) => ({ default: module.DashboardPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +114,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +116,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -25,13 +27,15 @@ index 7997eca..ce4fbd6 100644
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -180,6 +187,11 @@ export const Authenticated: React.FC = () => {
+@@ -180,6 +189,13 @@ export const Authenticated: React.FC = () => {
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
 +          <Route path="/cgmi/headcount" element={<CgmiHeadcountPage />} />
 +          <Route path="/cgmi/first-timers" element={<CgmiFirstTimersPage />} />
 +          <Route path="/cgmi/messages" element={<CgmiMessagesPage />} />
++          <Route path="/cgmi/report" element={<CgmiReportPage />} />
++          <Route path="/cgmi/all-branches" element={<CgmiDashboardPage />} />
 +          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
            <Route path="/people/notes" element={<NotesPage />} />
@@ -39,12 +43,13 @@ index 7997eca..ce4fbd6 100644
            <Route path="/people/:id" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <PersonPage /> : <Navigate to="/" replace />} />
 diff --git a/src/cgmi/BranchPage.tsx b/src/cgmi/BranchPage.tsx
 new file mode 100644
-index 0000000..f8d80f5
+index 0000000..6627a6b
 --- /dev/null
 +++ b/src/cgmi/BranchPage.tsx
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,30 @@
 +import React from "react";
 +import { useQuery } from "@tanstack/react-query";
++import { useSearchParams } from "react-router-dom";
 +import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
 +import { UserHelper } from "@churchapps/apphelper";
 +import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
@@ -52,7 +57,7 @@ index 0000000..f8d80f5
 +
 +/** Page frame that picks the branch: the one signed in to if it is the user's, otherwise any they may see. */
 +export const BranchPage: React.FC<{ title: string; children: (branchId: string) => React.ReactNode }> = ({ title, children }) => {
-+  const [chosen, setChosen] = React.useState("");
++  const [chosen, setChosen] = React.useState(useSearchParams()[0].get("branch") || "");
 +  const { data, error, isPending, refetch } = useQuery<Unit[], Error>({ queryKey: ["cgmi-units", UserHelper.user?.id], queryFn: () => cgmiGet<Unit[]>("/units"), retry: false });
 +  const branches = (data || []).filter((u) => u.level === "BRANCH");
 +  const branch = branches.find((b) => b.id === chosen) || branches.find((b) => b.churchappsChurchId && b.churchappsChurchId === UserHelper.currentUserChurch?.church?.id) || branches[0];
@@ -74,10 +79,10 @@ index 0000000..f8d80f5
 +};
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100644
-index 0000000..8b5f392
+index 0000000..a38b593
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,59 @@
+@@ -0,0 +1,65 @@
 +import React from "react";
 +import { useQuery } from "@tanstack/react-query";
 +import { Link } from "react-router-dom";
@@ -85,6 +90,16 @@ index 0000000..8b5f392
 +import { UserHelper } from "@churchapps/apphelper";
 +import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
 +import { text } from "./text";
++
++/** Buttons for what this person may do. The server checks every request as well. */
++const PAGES = [
++  { to: "/cgmi/headcount", label: text.headcount.open, can: "readHeadcount" },
++  { to: "/cgmi/first-timers", label: text.firstTimers.open, can: "workFirstTimers" },
++  { to: "/cgmi/messages", label: text.messages.open, can: "sendMessages" },
++  { to: "/cgmi/members", label: text.members.open, can: "manageMembers" },
++  { to: "/cgmi/report", label: text.reports.open, can: "readReports" },
++  { to: "/cgmi/all-branches", label: text.reports.openDashboard, can: "readDashboard" }
++];
 +
 +/** Tree order. A unit whose parent the user may not see starts at the left edge. */
 +const inTreeOrder = (units: Unit[]) => {
@@ -104,18 +119,14 @@ index 0000000..8b5f392
 +    queryFn: () => cgmiGet<Unit[]>("/units"),
 +    retry: false
 +  });
++  const me = useQuery<{ can: string[] }, Error>({ queryKey: ["cgmi-me", UserHelper.user?.id], queryFn: () => cgmiGet("/me"), retry: false });
 +  const noAccess = error instanceof CgmiError && error.status === 403;
 +  return (
 +    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 800 }}>
 +      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{text.title}</Typography>
-+      {!noAccess && (
-+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
-+          <Button component={Link} to="/cgmi/headcount" size="large" variant="outlined">{text.headcount.open}</Button>
-+          <Button component={Link} to="/cgmi/first-timers" size="large" variant="outlined">{text.firstTimers.open}</Button>
-+          <Button component={Link} to="/cgmi/messages" size="large" variant="outlined">{text.messages.open}</Button>
-+          <Button component={Link} to="/cgmi/members" size="large" variant="outlined">{text.members.open}</Button>
-+        </Box>
-+      )}
++      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
++        {PAGES.filter((p) => me.data?.can.includes(p.can)).map((p) => <Button key={p.to} component={Link} to={p.to} size="large" variant="outlined">{p.label}</Button>)}
++      </Box>
 +      {isPending && <Typography role="status">{text.loading}</Typography>}
 +      {error && (
 +        <Alert severity={noAccess ? "info" : "error"} action={noAccess ? undefined : <Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>
@@ -133,6 +144,58 @@ index 0000000..8b5f392
 +            </ListItem>
 +          ))}
 +        </List>
++      )}
++    </Box>
++  );
++};
+diff --git a/src/cgmi/DashboardPage.tsx b/src/cgmi/DashboardPage.tsx
+new file mode 100644
+index 0000000..453cb37
+--- /dev/null
++++ b/src/cgmi/DashboardPage.tsx
+@@ -0,0 +1,46 @@
++import React from "react";
++import { Alert, Box, Button, List, ListItem, ListItemButton, ListItemText, Typography } from "@mui/material";
++import { useQuery } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
++import { cgmiGet, CgmiError } from "./cgmiApi";
++import { FigureList, useWeek, WeekPicker, type Figures, type Week } from "./ReportPage";
++import { text } from "./text";
++
++const t = text.reports;
++interface Row { id: string; name: string; parentName: string; active: boolean; servicesBefore: number; figures: Figures }
++interface Dashboard extends Week { total: Figures; branches: Row[] }
++
++export const DashboardPage: React.FC = () => {
++  const [week, setWeek] = useWeek();
++  const { data, error, refetch } = useQuery<Dashboard, Error>({ queryKey: ["cgmi-dashboard", week], queryFn: () => cgmiGet("/reports/week" + (week ? "?week=" + encodeURIComponent(week) : "")), retry: false });
++  const open = data?.branches.filter((b) => b.active) || [];
++  const missing = open.filter((b) => b.figures.services === 0).length;
++  return (
++    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 700 }}>
++      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{t.dashboard}</Typography>
++      {!data && !error && <Typography role="status">{text.loading}</Typography>}
++      {error && !data && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
++      {data && (
++        <>
++          <WeekPicker week={data} onChange={setWeek} />
++          {missing > 0 && <Alert severity="warning" sx={{ mb: 3 }}>{t.missing(missing, open.length)}</Alert>}
++          <FigureList figures={data.total} hasBefore={data.branches.some((b) => b.servicesBefore > 0)} />
++          <Typography variant="h5" component="h2">{t.branches}</Typography>
++          {data.branches.length === 0 && <Typography>{t.none}</Typography>}
++          <List data-testid="cgmi-dashboard">
++            {data.branches.map((b) => (
++              <ListItem key={b.id} divider disablePadding>
++                <ListItemButton component={Link} to={"/cgmi/report?branch=" + b.id + "&week=" + data.start}>
++                  <ListItemText
++                    primary={b.name + " · " + (b.figures.services ? b.figures.attendance : t.noHeadcount)}
++                    secondary={[b.parentName, t.firstTimers + ": " + b.figures.firstTimers, !b.active && t.closed].filter(Boolean).join(" · ")}
++                  />
++                </ListItemButton>
++              </ListItem>
++            ))}
++          </List>
++        </>
 +      )}
 +    </Box>
 +  );
@@ -637,7 +700,7 @@ index 0000000..775ead0
 +};
 diff --git a/src/cgmi/MessagesPage.tsx b/src/cgmi/MessagesPage.tsx
 new file mode 100644
-index 0000000..979cf26
+index 0000000..3910860
 --- /dev/null
 +++ b/src/cgmi/MessagesPage.tsx
 @@ -0,0 +1,184 @@
@@ -646,6 +709,7 @@ index 0000000..979cf26
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
 +import { BranchPage } from "./BranchPage";
 +import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { naira } from "./dates";
 +import { text } from "./text";
 +
 +const t = text.messages;
@@ -654,7 +718,6 @@ index 0000000..979cf26
 +interface Suggestions { birthdays: string[]; welcome: string[] }
 +interface Preview { id: string | null; example: string | null; people: number; parts: number; shortParts: boolean; estimatedKobo: number; leftOut: Record<string, number> }
 +
-+const naira = (kobo: number) => "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 +const messageOf = (e: unknown) => (e instanceof CgmiError ? e.message : text.lost);
 +const some = (names: string[]) => names.slice(0, 5).join(", ") + (names.length > 5 ? t.others(names.length - 5) : "");
 +
@@ -910,6 +973,102 @@ index 0000000..72431fd
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/ReportPage.tsx b/src/cgmi/ReportPage.tsx
+new file mode 100644
+index 0000000..da1404d
+--- /dev/null
++++ b/src/cgmi/ReportPage.tsx
+@@ -0,0 +1,90 @@
++import React from "react";
++import { Alert, Box, Button, List, ListItem, ListItemText, Typography } from "@mui/material";
++import { useQuery } from "@tanstack/react-query";
++import { useSearchParams } from "react-router-dom";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, CgmiError } from "./cgmiApi";
++import { addDays, fromIso, naira } from "./dates";
++import { text } from "./text";
++
++const t = text.reports;
++type Stage = keyof typeof text.firstTimers.statuses;
++export type Figures = Record<Stage | "services" | "men" | "women" | "children" | "attendance" | "attendanceBefore" | "firstTimers" | "detailsRemoved" | "unassigned" | "sms" | "smsKobo", number>;
++export interface Week { start: string; end: string; thisWeek: string }
++interface Service { heldOn: string; service: keyof typeof text.headcount.services; specialName: string | null; men: number; women: number; children: number; total: number }
++interface Report extends Week { name: string; servicesBefore: number; figures: Figures; services: Service[] }
++
++/** The chosen week lives in the address, so a report can be shared or gone back to. Empty means the latest Sunday's week. */
++export const useWeek = (): [string, (start: string) => void] => {
++  const [params, setParams] = useSearchParams();
++  const setWeek = (start: string) => setParams((old) => { const next = new URLSearchParams(old); next.set("week", start); return next; }, { replace: true });
++  return [params.get("week") || "", setWeek];
++};
++
++export const WeekPicker: React.FC<{ week: Week; onChange: (start: string) => void }> = ({ week, onChange }) => (
++  <Box sx={{ mb: 3 }}>
++    <Typography variant="h6" component="p">{t.week(fromIso(week.start), fromIso(week.end))}</Typography>
++    <Box sx={{ display: "flex", gap: 1, mt: 1 }}>
++      <Button size="large" variant="outlined" onClick={() => onChange(addDays(week.start, -7))}>{t.earlier}</Button>
++      <Button size="large" variant="outlined" disabled={week.start >= week.thisWeek} onClick={() => onChange(addDays(week.start, 7))}>{t.later}</Button>
++    </Box>
++  </Box>
++);
++
++export const FigureList: React.FC<{ figures: Figures; hasBefore: boolean; children?: React.ReactNode }> = ({ figures: f, hasBefore, children }) => {
++  const stages = (Object.keys(text.firstTimers.statuses) as Stage[]).filter((s) => f[s] > 0);
++  return (
++    <>
++      <Box component="section" sx={{ mb: 3 }}>
++        <Typography variant="h5" component="h2">{t.attendance}</Typography>
++        {f.services === 0 ? <Alert severity="warning">{t.noHeadcount}</Alert> : (
++          <>
++            <Typography variant="h3" component="p" data-testid="cgmi-attendance">{f.attendance}</Typography>
++            <Typography>{text.headcount.split(f.men, f.women, f.children)} · {t.services(f.services)}</Typography>
++            <Typography>{hasBefore ? t.change(f.attendance - f.attendanceBefore, f.attendanceBefore) : t.noBefore}</Typography>
++            <Typography variant="body2" sx={{ color: "text.secondary" }}>{t.twice}</Typography>
++          </>
++        )}
++        {children}
++      </Box>
++      <Box component="section" sx={{ mb: 3 }}>
++        <Typography variant="h5" component="h2">{t.firstTimers}</Typography>
++        <Typography>{t.visited(f.firstTimers)}</Typography>
++        {f.firstTimers > 0 && (
++          <>
++            <Typography sx={{ mt: 1 }}>{t.stagesNow}</Typography>
++            {stages.map((s) => <Typography key={s}>{text.firstTimers.statuses[s]}: {f[s]}</Typography>)}
++            {f.detailsRemoved > 0 && <Typography>{t.removed}: {f.detailsRemoved}</Typography>}
++            {(f.NEW > 0 || f.unassigned > 0) && <Alert severity="warning" sx={{ mt: 1 }}>{t.waiting(f.NEW, f.unassigned)}</Alert>}
++          </>
++        )}
++      </Box>
++      <Box component="section" sx={{ mb: 3 }}>
++        <Typography variant="h5" component="h2">{t.sms}</Typography>
++        <Typography>{f.sms ? t.smsLine(f.sms, naira(f.smsKobo)) : t.noSms}</Typography>
++      </Box>
++    </>
++  );
++};
++
++const BranchReport: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const [week, setWeek] = useWeek();
++  const { data, error, refetch } = useQuery<Report, Error>({ queryKey: ["cgmi-report", branchId, week], queryFn: () => cgmiGet("/branches/" + branchId + "/report" + (week ? "?week=" + encodeURIComponent(week) : "")), retry: false });
++  if (!data) return error ? <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert> : <Typography role="status">{text.loading}</Typography>;
++  return (
++    <>
++      <WeekPicker week={data} onChange={setWeek} />
++      <FigureList figures={data.figures} hasBefore={data.servicesBefore > 0}>
++        <List dense>
++          {data.services.map((s, i) => (
++            <ListItem key={i} divider disableGutters>
++              <ListItemText primary={fromIso(s.heldOn) + " · " + (s.specialName || text.headcount.services[s.service]) + " · " + s.total} secondary={text.headcount.split(s.men, s.women, s.children)} />
++            </ListItem>
++          ))}
++        </List>
++      </FigureList>
++    </>
++  );
++};
++
++export const ReportPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <BranchReport branchId={branchId} />}</BranchPage>;
 diff --git a/src/cgmi/UnsentList.tsx b/src/cgmi/UnsentList.tsx
 new file mode 100644
 index 0000000..4a30ab3
@@ -980,23 +1139,29 @@ index 0000000..6b59608
 +export const cgmiFile = async (path: string): Promise<Blob> => (await send(path)).blob();
 diff --git a/src/cgmi/dates.ts b/src/cgmi/dates.ts
 new file mode 100644
-index 0000000..8ab7a8f
+index 0000000..cd469d2
 --- /dev/null
 +++ b/src/cgmi/dates.ts
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,13 @@
 +/** DD/MM/YYYY to YYYY-MM-DD, or null. */
 +export const toIso = (value: string) => {
 +  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
 +  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : null;
 +};
 +export const fromIso = (iso: string) => iso.split("-").reverse().join("/");
++export const addDays = (iso: string, days: number) => {
++  const d = new Date(iso + "T00:00:00Z");
++  d.setUTCDate(d.getUTCDate() + days);
++  return d.toISOString().slice(0, 10);
++};
++export const naira = (kobo: number) => "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 +export const todayText = () => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" });
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100644
-index 0000000..766494a
+index 0000000..eb56d2d
 --- /dev/null
 +++ b/src/cgmi/text.ts
-@@ -0,0 +1,170 @@
+@@ -0,0 +1,197 @@
 +/** All CGMI wording in one place, ready for translation. */
 +export const text = {
 +  title: "CGMI branches",
@@ -1164,6 +1329,33 @@ index 0000000..766494a
 +    status: { QUEUED: "Sending", DONE: "Finished", STOPPED: "Stopped" } as Record<string, string>,
 +    counts: { QUEUED: "waiting", SENDING: "sending", SENT: "sent", DELIVERED: "delivered", FAILED: "failed", UNKNOWN: "unknown", SKIPPED: "left out" } as Record<string, string>,
 +    practice: "Practice, not sent"
++  },
++  reports: {
++    open: "Weekly report",
++    title: "Weekly report",
++    openDashboard: "All branches",
++    dashboard: "All branches",
++    week: (start: string, end: string) => `Monday ${start} to Sunday ${end}`,
++    earlier: "Earlier week",
++    later: "Later week",
++    attendance: "Attendance",
++    services: (n: number) => (n === 1 ? "1 service" : `${n} services`),
++    twice: "People who attend two services are counted twice.",
++    noHeadcount: "No headcount entered this week.",
++    change: (diff: number, before: number) => (diff === 0 ? `Same as the week before (${before})` : `${Math.abs(diff)} ${diff > 0 ? "more" : "fewer"} than the week before (${before})`),
++    noBefore: "No headcount for the week before.",
++    firstTimers: "First-timers",
++    visited: (n: number) => (n === 1 ? "1 visited this week" : `${n} visited this week`),
++    stagesNow: "Where they are now:",
++    removed: "Details removed",
++    waiting: (fresh: number, unassigned: number) => `Not contacted yet: ${fresh}. Nobody assigned: ${unassigned}.`,
++    sms: "SMS",
++    smsLine: (n: number, cost: string) => `${n} sent, costing ${cost} before VAT`,
++    noSms: "No real SMS sent this week.",
++    missing: (n: number, all: number) => (n === 1 ? `1 of ${all} branches has no headcount this week` : `${n} of ${all} branches have no headcount this week`),
++    branches: "Branches",
++    none: "No branches to show.",
++    closed: "Closed"
 +  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
 +};

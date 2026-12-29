@@ -1,13 +1,14 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type pg from "pg";
 import { z } from "zod";
-import { authenticate, CAN, HttpError, requireRole, ROLES } from "./access.ts";
+import { abilities, authenticate, CAN, HttpError, requireRole, ROLES } from "./access.ts";
 import { audit, transaction } from "./db.ts";
 import { headcountRoutes } from "./attendance/routes.ts";
 import { firstTimerRoutes } from "./first-timers/routes.ts";
 import type { SmsSetup } from "./messages/provider.ts";
 import { messageRoutes } from "./messages/routes.ts";
 import { memberRoutes } from "./members/routes.ts";
+import { reportRoutes } from "./reports/routes.ts";
 
 const UNIT = `id, parent_id AS "parentId", level, name, churchapps_church_id AS "churchappsChurchId", active`;
 const ASSIGNMENT = `id, user_id AS "userId", unit_id AS "unitId", role, granted_at AS "grantedAt", revoked_at AS "revokedAt"`;
@@ -36,7 +37,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(/^\/branches\/[^/]+\/member-imports/, express.json({ limit: "1mb" })); // files of up to 1,000 members
   app.use(express.json({ limit: "100kb" }));
 
-  app.get("/me", (req, res) => { res.json(req.user); });
+  app.get("/me", (req, res) => { res.json({ ...req.user, can: abilities(req.user) }); });
 
   app.get("/units", async (req, res) => {
     const { rows } = await pool.query(`SELECT ${UNIT} FROM units WHERE id IN (SELECT allowed_units($1, $2)) ORDER BY unit_rank(level), name`, [req.user.id, CAN.readUnits]);
@@ -131,6 +132,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(memberRoutes(pool, options.churchAppsUrl));
   app.use(headcountRoutes(pool));
   app.use(firstTimerRoutes(pool));
+  app.use(reportRoutes(pool));
   app.use(messageRoutes(pool, options.churchAppsUrl, options.sms));
 
   app.use(() => { throw new HttpError(404, "Not found."); });
