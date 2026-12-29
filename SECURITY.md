@@ -27,7 +27,7 @@ Reviewed on 29/12/2026, on the full production setup running on one computer wit
 - Branch leak test through the front door: 512 routes and 8,330 requests as another branch's admin showed nothing private, and 11 kinds of record could not be changed or deleted. 12 routes gave errors for some requests, and 81 that call outside services were skipped
 - Password guessing stops after 10 tries, even with faked addresses
 - Two-step sign-in: a password alone, a wrong code and a half-finished sign-in are refused
-- No secrets in the git history. No personal details in cgmi-core's logs
+- No secrets in the git history. None of the invented names, emails or phone numbers appeared in 11,600 lines of logs from the test. Logs stay on the server, up to 30 MB for each program
 - Known weaknesses in packages: none in cgmi-core or the ChurchApps API. One in B1Admin (`parse5`), in a server-side part that is not sent to the browser
 - Backup and restore: see `PROGRESS.md`
 
@@ -37,7 +37,6 @@ Reviewed on 29/12/2026, on the full production setup running on one computer wit
 - **A stolen, unlocked phone stays signed in.** ChurchApps renews a sign-in for up to 30 days after it ends. Removing the person's role stops access to CGMI data at once, and to ChurchApps data within an hour.
 - Passwords need only 6 characters, a ChurchApps rule. HQ admins must use two-step sign-in.
 - Two-step sign-in is each person's choice (Profile page). Nothing forces it yet.
-- ChurchApps' own logs were not reviewed for personal details. They stay on the server and are limited to 30 MB.
 - Emails leave through an outside email service, which will see names and addresses.
 
 ## Not checked yet

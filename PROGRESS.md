@@ -58,10 +58,11 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 
 ## Day 13, Part A: done. Part B, the real server: not started (29/12/2026)
 
-- **Backup restored successfully:** a backup of the full system with invented data was restored into a separate, empty one. All 347 tables matched, and sign-in, photos and branch separation worked. ChurchApps was stopped for 4 seconds.
+- **Backup restored successfully:** a backup of the full system with invented data was restored into a separate, empty one. All 347 tables matched (891 in a second run with the final release), and sign-in, photos and branch separation worked. ChurchApps was stopped for 4 seconds.
 - **Refused as they should be:** restoring over existing data, a wrong key, a damaged backup file, and backing up a damaged database.
 - **Power cut, simulated** by killing every program at once: working again 10 seconds after starting.
 - **Security review:** see `SECURITY.md`. A gate now closes ChurchApps to anyone not signed in, except the sign-in addresses.
+- **Update and going back** to the previous version both work.
 - **Production setup** in `deploy/server`, with a guide. `/cgmi-api/status` reports a missing backup.
 - 157 tests pass. The leak test passes through the front door.
 - **Not tested:** a real server, HTTPS with a real domain, the nightly timer, start-up after a real restart, email, and backups with a real amount of data.
