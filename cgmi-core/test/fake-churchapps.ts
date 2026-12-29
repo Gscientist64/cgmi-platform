@@ -3,10 +3,10 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodeJwt } from "jose";
 
-interface P { id: string; name: { first: string; last: string; display?: string }; householdId: string; householdRole?: string; importKey?: string; birthDate?: string; contactInfo?: { mobilePhone?: string } }
+interface P { id: string; name: { first: string; last: string; display?: string }; householdId: string; householdRole?: string; importKey?: string; birthDate?: string; membershipStatus?: string; smsOptedOut?: boolean; contactInfo?: { mobilePhone?: string } }
 export async function fakeChurchApps() {
-  const churches = new Map<string, { people: P[]; batches: Map<string, string[]> }>();
-  const church = (id: string) => { if (!churches.has(id)) churches.set(id, { people: [], batches: new Map() }); return churches.get(id)!; };
+  const churches = new Map<string, { people: P[]; batches: Map<string, string[]>; groups: { id: string; name: string; members: string[] }[] }>();
+  const church = (id: string) => { if (!churches.has(id)) churches.set(id, { people: [], batches: new Map(), groups: [] }); return churches.get(id)!; };
   const state = { failAfterSaves: Infinity, loseAnswer: false, delayMs: 0, saves: 0 };
   let n = 0;
   const server = createServer(async (req, res) => {
@@ -17,6 +17,8 @@ export async function fakeChurchApps() {
     if (state.delayMs) await new Promise((r) => setTimeout(r, state.delayMs));
     const c = church(claims.churchId), url = req.url!, body = text ? JSON.parse(text) : null, batch = req.headers["x-batch-id"] as string | undefined;
     if (req.method === "GET" && url === "/membership/people") return send(200, c.people);
+    if (req.method === "GET" && url === "/membership/groups") return send(200, c.groups);
+    if (req.method === "GET" && url.startsWith("/membership/groupmembers?")) return send(200, (c.groups.find((g) => url.endsWith("=" + g.id))?.members ?? []).map((personId) => ({ personId })));
     if (req.method === "GET") return send(200, c.people.find((p) => url.endsWith("/" + p.id)) ?? {});
     if (url === "/membership/batches") { const id = "batch" + ++n; c.batches.set(id, []); return send(200, { id }); }
     if (url.endsWith("/complete")) return send(200, {});

@@ -30,6 +30,8 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **6. Headcount and first-timers pages.** `/cgmi/headcount` and `/cgmi/first-timers`, opened from the CGMI page. New files in `src/cgmi/`: `HeadcountPage.tsx`, `FirstTimersPage.tsx`, `FirstTimerForm.tsx`, `BranchPage.tsx`, `UnsentList.tsx`, `unsent.ts` and `dates.ts`. Two more routes in `src/Authenticated.tsx`.
 
+**7. Messages page.** `/cgmi/messages`, opened from the CGMI page. New file `src/cgmi/MessagesPage.tsx`, one more route in `src/Authenticated.tsx`, and a WhatsApp link in `FirstTimersPage.tsx`.
+
 ## Known gap
 
 B1App (the member app) has no background renewal yet. It renews when opened, but a member who keeps it open for more than an hour may need to reopen it. Fix this before members use it.

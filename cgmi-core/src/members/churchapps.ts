@@ -1,13 +1,16 @@
-import { HttpError } from "../access.ts";
+import type { Request } from "express";
+import type pg from "pg";
+import { z } from "zod";
+import { HttpError, requireOpenBranch, type Role } from "../access.ts";
 
-export interface CaPerson { id: string; name?: { first?: string; last?: string; display?: string }; contactInfo?: { homePhone?: string; mobilePhone?: string; workPhone?: string }; birthDate?: string; householdId?: string; householdRole?: string; importKey?: string }
+export interface CaPerson { id: string; name?: { first?: string; last?: string; display?: string }; contactInfo?: { homePhone?: string; mobilePhone?: string; workPhone?: string }; birthDate?: string; householdId?: string; householdRole?: string; membershipStatus?: string; smsOptedOut?: boolean; importKey?: string }
 
 /** Calls ChurchApps with the user's own login, so its permissions apply as well as ours. */
 export class ChurchApps {
   #url: string; #token: string;
   constructor(url: string, token: string) { this.#url = url; this.#token = token; }
 
-  async #call<T>(method: string, path: string, body?: unknown, batchId?: string): Promise<T> {
+  async #call<T>(method: string, path: string, body?: unknown, batchId?: string, need = "edit people"): Promise<T> {
     let r: Response;
     try {
       r = await fetch(this.#url + path, {
@@ -15,12 +18,14 @@ export class ChurchApps {
         headers: { Authorization: "Bearer " + this.#token, "Content-Type": "application/json", ...(batchId ? { "X-Batch-Id": batchId } : {}) }
       });
     } catch { throw new HttpError(502, "ChurchApps is not answering. Please try again."); }
-    if (r.status === 401) throw new HttpError(403, "Your ChurchApps role in this branch does not allow this. Ask your admin for permission to edit people.");
+    if (r.status === 401) throw new HttpError(403, `Your ChurchApps role in this branch does not allow this. Ask your admin for permission to ${need}.`);
     if (!r.ok) throw new HttpError(502, "ChurchApps could not finish this. Please try again.");
     return (await r.json()) as T;
   }
 
   people() { return this.#call<CaPerson[]>("GET", "/membership/people"); }
+  groups() { return this.#call<{ id: string; name?: string }[]>("GET", "/membership/groups", undefined, undefined, "see groups"); }
+  groupMembers(groupId: string) { return this.#call<{ personId?: string }[]>("GET", "/membership/groupmembers?groupId=" + encodeURIComponent(groupId), undefined, undefined, "see group members"); }
   async person(id: string) { const p = await this.#call<Partial<CaPerson>>("GET", "/membership/people/" + encodeURIComponent(id)); return p?.id === id ? (p as CaPerson) : null; }
   async startBatch(label: string) { return (await this.#call<{ id: string }>("POST", "/membership/batches", { label, source: "cgmi-core" })).id; }
   finishBatch(id: string) { return this.#call("POST", `/membership/batches/${id}/complete`, {}); }
@@ -30,3 +35,11 @@ export class ChurchApps {
 }
 
 export const isoDay = (v?: string | null) => (v ? String(v).slice(0, 10) : null);
+
+/** The branch must be open, within the user's reach for this job, and the one they are signed in to in ChurchApps. */
+export async function openInChurchApps(pool: pg.Pool, req: Request, churchAppsUrl: string, roles: Role[]): Promise<{ branchId: string; ca: ChurchApps }> {
+  const branchId = z.uuid().parse(req.params.branchId), unit = await requireOpenBranch(pool, req.user, branchId, roles);
+  if (!unit.church) throw new HttpError(409, "This branch is not linked to ChurchApps yet. Ask your HQ admin.");
+  if (req.churchApps.churchId !== unit.church) throw new HttpError(409, "Switch to this branch first, then try again.");
+  return { branchId, ca: new ChurchApps(churchAppsUrl, req.churchApps.token) };
+}

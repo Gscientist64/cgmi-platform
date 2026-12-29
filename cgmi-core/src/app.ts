@@ -5,6 +5,8 @@ import { authenticate, CAN, HttpError, requireRole, ROLES } from "./access.ts";
 import { audit, transaction } from "./db.ts";
 import { headcountRoutes } from "./attendance/routes.ts";
 import { firstTimerRoutes } from "./first-timers/routes.ts";
+import type { SmsSetup } from "./messages/provider.ts";
+import { messageRoutes } from "./messages/routes.ts";
 import { memberRoutes } from "./members/routes.ts";
 
 const UNIT = `id, parent_id AS "parentId", level, name, churchapps_church_id AS "churchappsChurchId", active`;
@@ -17,7 +19,7 @@ const unitChange = z.strictObject({ name: name.optional(), active: z.boolean().o
 const newAssignment = z.strictObject({ churchappsUserId: z.string().trim().min(1).max(64), displayName: name, unitId: uuid, role: z.enum(ROLES) });
 const auditQuery = z.object({ branchId: uuid.optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; allowedOrigins: string[] }) {
+export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; allowedOrigins: string[] }) {
   const { pool } = options;
   const app = express();
   app.disable("x-powered-by");
@@ -129,6 +131,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(memberRoutes(pool, options.churchAppsUrl));
   app.use(headcountRoutes(pool));
   app.use(firstTimerRoutes(pool));
+  app.use(messageRoutes(pool, options.churchAppsUrl, options.sms));
 
   app.use(() => { throw new HttpError(404, "Not found."); });
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

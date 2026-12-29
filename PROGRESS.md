@@ -25,8 +25,19 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - **Lost connection:** entries wait on the phone and are sent once. Checked in a browser at phone width by cutting the connection, with and without a reload.
 - 88 tests pass, including wrong roles, the wrong branch, and a worker opening someone else's first-timer.
 
+## Days 7-8: built, real send not done (29/12/2026)
+
+- **SMS:** people and cost shown first, confirmation, history, opt-outs, birthday and first-timer messages. WhatsApp links for first-timers.
+- 128 tests pass, including a crash midway, double confirmation, and wrong roles and branches.
+- Checked in a browser at phone width through the real ChurchApps, with the practice sender.
+- **Still to do:** a send to test numbers, or the provider's sandbox. Needs the owner's BulkSMSNigeria account.
+
 ## Known gaps
 
+- The provider code was written from public documentation and tested against a stand-in, never against BulkSMSNigeria itself.
+- Under-18s get no SMS, so a guardian who agreed for a child first-timer is not messaged either.
+- The daily limit counts the estimate, even for messages that stopped early.
+- Members have no WhatsApp link yet, only first-timers.
 - A first-timer's name or phone cannot be corrected. Remove the details and add them again.
 - Entries waiting on a phone are not encrypted. They stay there until that person signs in again with a connection.
 - The CGMI pages do not open from scratch without a connection.

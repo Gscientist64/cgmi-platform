@@ -116,6 +116,7 @@ export function firstTimerRoutes(pool: pg.Pool): Router {
     await transaction(pool, async (db) => {
       await lock(db, req, branchId, id);
       await db.query("UPDATE first_timers SET name = NULL, phone = NULL, invited_by = NULL, guardian_name = NULL, guardian_phone = NULL, assigned_to = NULL, removed_by = $2, removed_at = now() WHERE id = $1", [id, req.user.id]);
+      await db.query("UPDATE message_recipients SET phone = NULL, first_name = NULL, status = CASE WHEN status = 'QUEUED' THEN 'SKIPPED' ELSE status END WHERE first_timer_id = $1", [id]);
       await db.query(`INSERT INTO consents (branch_id, first_timer_id, kind, granted, wording_version, obtained_on, recorded_by)
         SELECT branch_id, first_timer_id, kind, false, wording_version, $2, $3 FROM consents WHERE first_timer_id = $1 AND granted`, [id, today(), req.user.id]);
       await audit(db, { actorId: req.user.id, action: "first_timer.details_removed", entity: "first_timer", entityId: id, branchId });

@@ -1,8 +1,8 @@
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
-index 7997eca..e306938 100644
+index 7997eca..ce4fbd6 100644
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,13 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,14 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -13,10 +13,11 @@ index 7997eca..e306938 100644
 +const CgmiMembersPage = React.lazy(() => import("./cgmi/MembersPage").then((module) => ({ default: module.MembersPage })));
 +const CgmiHeadcountPage = React.lazy(() => import("./cgmi/HeadcountPage").then((module) => ({ default: module.HeadcountPage })));
 +const CgmiFirstTimersPage = React.lazy(() => import("./cgmi/FirstTimersPage").then((module) => ({ default: module.FirstTimersPage })));
++const CgmiMessagesPage = React.lazy(() => import("./cgmi/MessagesPage").then((module) => ({ default: module.MessagesPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +113,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +114,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -24,12 +25,13 @@ index 7997eca..e306938 100644
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -180,6 +186,10 @@ export const Authenticated: React.FC = () => {
+@@ -180,6 +187,11 @@ export const Authenticated: React.FC = () => {
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
 +          <Route path="/cgmi/headcount" element={<CgmiHeadcountPage />} />
 +          <Route path="/cgmi/first-timers" element={<CgmiFirstTimersPage />} />
++          <Route path="/cgmi/messages" element={<CgmiMessagesPage />} />
 +          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
            <Route path="/people/notes" element={<NotesPage />} />
@@ -72,10 +74,10 @@ index 0000000..f8d80f5
 +};
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100644
-index 0000000..05c2420
+index 0000000..8b5f392
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,58 @@
+@@ -0,0 +1,59 @@
 +import React from "react";
 +import { useQuery } from "@tanstack/react-query";
 +import { Link } from "react-router-dom";
@@ -110,6 +112,7 @@ index 0000000..05c2420
 +        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mb: 2 }}>
 +          <Button component={Link} to="/cgmi/headcount" size="large" variant="outlined">{text.headcount.open}</Button>
 +          <Button component={Link} to="/cgmi/first-timers" size="large" variant="outlined">{text.firstTimers.open}</Button>
++          <Button component={Link} to="/cgmi/messages" size="large" variant="outlined">{text.messages.open}</Button>
 +          <Button component={Link} to="/cgmi/members" size="large" variant="outlined">{text.members.open}</Button>
 +        </Box>
 +      )}
@@ -215,10 +218,10 @@ index 0000000..80c27f2
 +};
 diff --git a/src/cgmi/FirstTimersPage.tsx b/src/cgmi/FirstTimersPage.tsx
 new file mode 100644
-index 0000000..9585e31
+index 0000000..badc99f
 --- /dev/null
 +++ b/src/cgmi/FirstTimersPage.tsx
-@@ -0,0 +1,104 @@
+@@ -0,0 +1,105 @@
 +import React from "react";
 +import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Link, List, ListItem, ListItemText, MenuItem, TextField, Typography } from "@mui/material";
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -233,7 +236,7 @@ index 0000000..9585e31
 +const t = text.firstTimers;
 +type Status = keyof typeof t.statuses;
 +interface FirstTimer {
-+  id: string; name: string; phone: string | null; visitedOn: string; invitedBy: string | null; isChild: boolean; guardianName: string | null; guardianPhone: string | null;
++  id: string; name: string; phone: string | null; visitedOn: string; invitedBy: string | null; isChild: boolean; guardianName: string | null; guardianPhone: string | null; whatsapp: boolean;
 +  status: Status; assignedTo: string | null; assigneeName: string | null
 +}
 +interface Answer { canAdd: boolean; canManage: boolean; workers: { id: string; name: string }[]; items: FirstTimer[] }
@@ -304,6 +307,7 @@ index 0000000..9585e31
 +                  </TextField>
 +                )}
 +              </Box>
++              {p.whatsapp && phone && <Button size="large" href={"https://wa.me/" + phone.replace("+", "")} target="_blank" rel="noopener noreferrer">{t.whatsapp}</Button>}
 +              <Button size="large" onClick={() => setHistory(p)}>{t.history}</Button>
 +              {data.canManage && <Button size="large" color="error" disabled={busy} onClick={() => setRemoving(p)}>{t.remove}</Button>}
 +            </ListItem>
@@ -631,6 +635,196 @@ index 0000000..775ead0
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/MessagesPage.tsx b/src/cgmi/MessagesPage.tsx
+new file mode 100644
+index 0000000..979cf26
+--- /dev/null
++++ b/src/cgmi/MessagesPage.tsx
+@@ -0,0 +1,184 @@
++import React from "react";
++import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, List, ListItem, ListItemText, MenuItem, TextField, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { text } from "./text";
++
++const t = text.messages;
++interface Sent { id: string; kind: string; audience: string; body: string; status: string; people: number; estimatedKobo: number; costKobo: number | null; live: boolean; confirmedAt: string; sentBy: string; counts: Record<string, number> }
++interface Overview { live: boolean; testOnly: boolean; contactPhone: string | null; items: Sent[] }
++interface Suggestions { birthdays: string[]; welcome: string[] }
++interface Preview { id: string | null; example: string | null; people: number; parts: number; shortParts: boolean; estimatedKobo: number; leftOut: Record<string, number> }
++
++const naira = (kobo: number) => "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
++const messageOf = (e: unknown) => (e instanceof CgmiError ? e.message : text.lost);
++const some = (names: string[]) => names.slice(0, 5).join(", ") + (names.length > 5 ? t.others(names.length - 5) : "");
++
++const PhoneForm: React.FC<{ title: string; help: string; button: string; done: string; onSave: (phone: string) => Promise<unknown> }> = ({ title, help, button, done, onSave }) => {
++  const [phone, setPhone] = React.useState("");
++  const [notice, setNotice] = React.useState<{ severity: "success" | "error"; message: string } | null>(null);
++  const [busy, setBusy] = React.useState(false);
++  const save = async () => {
++    setBusy(true);
++    try {
++      await onSave(phone);
++      setPhone("");
++      setNotice({ severity: "success", message: done });
++    } catch (e) {
++      setNotice({ severity: "error", message: messageOf(e) });
++    }
++    setBusy(false);
++  };
++  return (
++    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} sx={{ mb: 4 }}>
++      <Typography variant="h5" component="h2">{title}</Typography>
++      <Typography>{help}</Typography>
++      <TextField fullWidth margin="normal" label={t.contact} value={phone} onChange={(e) => setPhone(e.target.value)} slotProps={{ htmlInput: { inputMode: "tel", autoComplete: "off", maxLength: 30 } }} />
++      <Button type="submit" size="large" variant="outlined" disabled={busy || !phone.trim()}>{button}</Button>
++      {notice && <Alert severity={notice.severity} sx={{ mt: 1 }}>{notice.message}</Alert>}
++    </Box>
++  );
++};
++
++const PreviewDialog: React.FC<{ base: string; preview: Preview; onClose: () => void; onSent: () => void }> = ({ base, preview, onClose, onSent }) => {
++  const [error, setError] = React.useState("");
++  const [busy, setBusy] = React.useState(false);
++  const left = Object.entries(preview.leftOut).filter(([, n]) => n > 0);
++  const send = async () => {
++    setBusy(true);
++    setError("");
++    try {
++      await cgmiPost(base + "/messages/" + preview.id + "/confirm");
++      onSent();
++    } catch (e) {
++      setError(e instanceof CgmiError ? e.message : t.lost);
++      setBusy(false);
++    }
++  };
++  return (
++    <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : onClose}>
++      <DialogTitle>{t.preview}</DialogTitle>
++      <DialogContent>
++        {preview.people === 0 ? <Alert severity="info">{t.nobody}</Alert> : (
++          <>
++            <Typography variant="h5" component="p">{t.people(preview.people)}</Typography>
++            <Typography variant="h5" component="p">{t.cost(naira(preview.estimatedKobo))}</Typography>
++            <Typography variant="body2" sx={{ mb: 2 }}>{t.parts(preview.parts)}</Typography>
++            {preview.shortParts && <Alert severity="warning" sx={{ mb: 2 }}>{t.short}</Alert>}
++            <Typography sx={{ whiteSpace: "pre-wrap", p: 2, mb: 2, border: 1, borderColor: "divider", borderRadius: 1, overflowWrap: "anywhere" }}>{preview.example}</Typography>
++          </>
++        )}
++        {left.length > 0 && (
++          <Box sx={{ mt: 1 }}>
++            <Typography sx={{ fontWeight: "bold" }}>{t.leftOut}</Typography>
++            {left.map(([reason, n]) => <Typography key={reason} variant="body2">{n} {t.reasons[reason]}</Typography>)}
++          </Box>
++        )}
++        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
++      </DialogContent>
++      <DialogActions>
++        <Button size="large" disabled={busy} onClick={onClose}>{text.cancel}</Button>
++        {preview.id && <Button size="large" variant="contained" disabled={busy} onClick={() => void send()}>{t.send(preview.people)}</Button>}
++      </DialogActions>
++    </Dialog>
++  );
++};
++
++const Compose: React.FC<{ base: string; branchId: string; onSent: () => void }> = ({ base, branchId, onSent }) => {
++  const queryClient = useQueryClient();
++  const suggestions = useQuery<Suggestions, Error>({ queryKey: ["cgmi-suggestions", branchId], queryFn: () => cgmiGet(base + "/message-suggestions"), retry: false });
++  const groups = useQuery<{ id: string; name: string }[], Error>({ queryKey: ["cgmi-message-groups", branchId], queryFn: () => cgmiGet(base + "/message-groups"), retry: false });
++  const [to, setTo] = React.useState("EVERYONE");
++  const [body, setBody] = React.useState("");
++  const [preview, setPreview] = React.useState<Preview | null>(null);
++  const [notice, setNotice] = React.useState<{ severity: "success" | "error"; message: string } | null>(null);
++  const [busy, setBusy] = React.useState(false);
++  const choose = (next: string) => {
++    setTo(next);
++    setNotice(null);
++    // Replace only our own wording, never something typed.
++    if (!body.trim() || Object.values(t.templates).includes(body)) setBody(t.templates[next] || "");
++  };
++  const check = async () => {
++    if (!body.trim()) { setNotice({ severity: "error", message: t.needMessage }); return; }
++    setBusy(true);
++    setNotice(null);
++    try {
++      const target = to.startsWith("group:") ? { kind: "BULK_GROUP", groupId: to.slice(6) } : t.templates[to] ? { kind: to } : { kind: "BULK", to };
++      setPreview(await cgmiPost<Preview>(base + "/messages/preview", { ...target, body }));
++    } catch (e) {
++      setNotice({ severity: "error", message: messageOf(e) });
++    }
++    setBusy(false);
++  };
++  if (suggestions.error && !suggestions.data) return <Alert severity="info" sx={{ mb: 4 }} action={<Button size="large" onClick={() => void suggestions.refetch()}>{text.retry}</Button>}>{messageOf(suggestions.error)}</Alert>;
++  const { birthdays = [], welcome = [] } = suggestions.data || {};
++  return (
++    <Box component="section" sx={{ mb: 4 }}>
++      {birthdays.length > 0 && <Alert severity="info" icon={false} sx={{ mb: 1 }} action={<Button size="large" onClick={() => choose("BIRTHDAY")}>{t.write}</Button>}>{t.birthdays(some(birthdays))}</Alert>}
++      {welcome.length > 0 && <Alert severity="info" icon={false} sx={{ mb: 1 }} action={<Button size="large" onClick={() => choose("WELCOME")}>{t.write}</Button>}>{t.welcome(some(welcome))}</Alert>}
++      <Typography variant="h5" component="h2" sx={{ mt: 2 }}>{t.compose}</Typography>
++      <TextField select fullWidth margin="normal" label={t.to} value={to} onChange={(e) => choose(e.target.value)}>
++        {Object.entries(t.audiences).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
++        {(groups.data || []).map((g) => <MenuItem key={g.id} value={"group:" + g.id}>{t.group(g.name)}</MenuItem>)}
++      </TextField>
++      <TextField fullWidth multiline minRows={4} margin="normal" label={t.message} value={body} onChange={(e) => setBody(e.target.value)} slotProps={{ htmlInput: { maxLength: 600 } }} />
++      <Button size="large" onClick={() => setBody((b) => b + (b && !/\s$/.test(b) ? " " : "") + "{first_name}")}>{t.addName}</Button>
++      <Button fullWidth size="large" variant="contained" disabled={busy} sx={{ mt: 1 }} onClick={() => void check()}>{busy ? t.checking : t.check}</Button>
++      {notice && <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert>}
++      {preview && (
++        <PreviewDialog
++          base={base}
++          preview={preview}
++          onClose={() => setPreview(null)}
++          onSent={() => {
++            setPreview(null);
++            setBody("");
++            setTo("EVERYONE");
++            setNotice({ severity: "success", message: t.sending });
++            void queryClient.invalidateQueries({ queryKey: ["cgmi-suggestions", branchId] });
++            onSent();
++          }}
++        />
++      )}
++    </Box>
++  );
++};
++
++const Messages: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId;
++  const { data, error, refetch } = useQuery<Overview, Error>({
++    queryKey: ["cgmi-messages", branchId],
++    queryFn: () => cgmiGet(base + "/messages"),
++    retry: false,
++    refetchInterval: (query) => (query.state.data?.items.some((m) => m.status === "QUEUED") ? 4000 : query.state.data?.items.slice(0, 3).some((m) => m.counts.SENT) ? 20000 : false)
++  });
++  if (!data) return error ? <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{messageOf(error)}</Alert> : <Typography role="status">{text.loading}</Typography>;
++  const saveContact = async (contactPhone: string) => { await cgmiPost(base + "/sms-settings", { contactPhone }); await refetch(); };
++  return (
++    <>
++      {!data.live && <Alert severity="warning" sx={{ mb: 2 }}>{t.pretend}</Alert>}
++      {data.testOnly && <Alert severity="warning" sx={{ mb: 2 }}>{t.testOnly}</Alert>}
++      {data.contactPhone && <Compose base={base} branchId={branchId} onSent={() => void refetch()} />}
++      <PhoneForm title={t.contactTitle} help={t.contactHelp + (data.contactPhone ? " " + data.contactPhone : "")} button={text.save} done={text.saved} onSave={saveContact} />
++      <PhoneForm title={t.stopTitle} help={t.stopHelp} button={t.stop} done={t.stopped} onSave={(phone) => cgmiPost(base + "/opt-outs", { phone })} />
++      <Typography variant="h5" component="h2">{t.history}</Typography>
++      {data.items.length === 0 && <Typography>{t.none}</Typography>}
++      <List data-testid="cgmi-messages">
++        {data.items.map((m) => (
++          <ListItem key={m.id} divider disableGutters sx={{ display: "block" }}>
++            <Typography sx={{ fontWeight: "bold" }}>{t.audiences[m.audience] || t.group(m.audience)} · {t.status[m.status]}</Typography>
++            <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.body}</Typography>
++            <ListItemText
++              primary={Object.entries(t.counts).filter(([key]) => m.counts[key]).map(([key, label]) => m.counts[key] + " " + label).join(", ")}
++              secondary={[new Date(m.confirmedAt).toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }), m.sentBy, m.live ? naira(m.costKobo ?? m.estimatedKobo) : t.practice].join(" · ")}
++            />
++          </ListItem>
++        ))}
++      </List>
++    </>
++  );
++};
++
++export const MessagesPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <Messages branchId={branchId} />}</BranchPage>;
 diff --git a/src/cgmi/MissingConsent.tsx b/src/cgmi/MissingConsent.tsx
 new file mode 100644
 index 0000000..72431fd
@@ -799,10 +993,10 @@ index 0000000..8ab7a8f
 +export const todayText = () => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" });
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100644
-index 0000000..2c827ce
+index 0000000..766494a
 --- /dev/null
 +++ b/src/cgmi/text.ts
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,170 @@
 +/** All CGMI wording in one place, ready for translation. */
 +export const text = {
 +  title: "CGMI branches",
@@ -918,11 +1112,58 @@ index 0000000..2c827ce
 +    nobody: "Nobody yet",
 +    noLongerHere: (name: string) => name + " (no longer works here)",
 +    history: "History",
++    whatsapp: "WhatsApp",
 +    remove: "Remove details",
 +    removeQuestion: (name: string) => `This erases the name and phone number of ${name} for good. The visit is still counted.`,
 +    removeConfirm: "Erase details",
 +    removed: "Details removed.",
 +    close: "Close"
++  },
++  messages: {
++    open: "Messages",
++    title: "Messages",
++    pretend: "Practice mode: no real SMS is sent.",
++    testOnly: "Test mode: only the agreed test numbers can receive SMS.",
++    contactTitle: "Number to call to stop messages",
++    contactHelp: "People cannot reply to these SMS. Every message ends with this number, so they can call and ask to stop.",
++    contact: "Phone number",
++    birthdays: (names: string) => "Birthdays today: " + names,
++    welcome: (names: string) => "First-timers not yet welcomed: " + names,
++    write: "Write message",
++    others: (n: number) => ` and ${n} more`,
++    compose: "Send an SMS",
++    to: "Send to",
++    audiences: { EVERYONE: "Everyone", FIRST_TIMERS: "First-timers", BIRTHDAY: "Birthdays today", WELCOME: "First-timers not yet welcomed" } as Record<string, string>,
++    group: (name: string) => "Group: " + name,
++    message: "Message",
++    addName: "Add first name",
++    templates: {
++      BIRTHDAY: "Happy birthday {first_name}! Your church family celebrates you today. God bless you.",
++      WELCOME: "Dear {first_name}, thank you for worshipping with us. We would love to see you again. God bless you."
++    } as Record<string, string>,
++    check: "Check people and cost",
++    checking: "Checking…",
++    needMessage: "Write a message first.",
++    nobody: "Nobody can receive this message.",
++    preview: "Check before sending",
++    people: (n: number) => (n === 1 ? "1 person" : `${n} people`),
++    cost: (cost: string) => "About " + cost + " before VAT",
++    parts: (n: number) => `${n} SMS in total. A long message is charged as more than one SMS.`,
++    short: "Letters such as ọ and ẹ make an SMS hold 70 characters instead of 160, so this may cost more.",
++    leftOut: "Left out",
++    reasons: { noConsent: "have not agreed to SMS", optedOut: "asked to stop", under18: "under 18", badPhone: "no working mobile number", samePhone: "same phone as someone else", notTestNumber: "not a test number" } as Record<string, string>,
++    send: (n: number) => `Send to ${n === 1 ? "1 person" : n + " people"}`,
++    sending: "Sending has started. You can close this page.",
++    lost: "The connection was lost. Press send again; nobody will get it twice.",
++    stopTitle: "Stop messages to a number",
++    stopHelp: "Use this when someone asks to stop. It covers every CGMI branch, until they agree again.",
++    stop: "Stop messages",
++    stopped: "Done. This number will get no more SMS.",
++    history: "History",
++    none: "No messages sent yet.",
++    status: { QUEUED: "Sending", DONE: "Finished", STOPPED: "Stopped" } as Record<string, string>,
++    counts: { QUEUED: "waiting", SENDING: "sending", SENT: "sent", DELIVERED: "delivered", FAILED: "failed", UNKNOWN: "unknown", SKIPPED: "left out" } as Record<string, string>,
++    practice: "Practice, not sent"
 +  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
 +};

@@ -27,7 +27,7 @@ A role applies where it is held and to everything below it. Every request checks
 | HQ_ADMIN | HQ | See and change the tree, give and remove roles, read the whole audit log, and do everything a branch admin can in any branch |
 | REGIONAL_OVERSEER | National or Region | See the units below and their headcounts |
 | BRANCH_PASTOR | Branch | See the branch and its audit log, and everything a branch admin can |
-| BRANCH_ADMIN | Branch | Import members, record consent, enter headcounts, manage first-timers |
+| BRANCH_ADMIN | Branch | Import members, record consent, enter headcounts, manage first-timers, send SMS |
 | FOLLOW_UP_WORKER | Branch | Enter headcounts, add first-timers, follow up those they added or were given |
 | FINANCE_OFFICER, MEMBER | Branch | See the branch |
 
@@ -50,6 +50,20 @@ A role applies where it is held and to everything below it. Every request checks
 | `GET`, `POST /branches/:id/headcounts`, `PATCH .../:headcountId` | List, record and correct headcounts |
 | `GET`, `POST /branches/:id/first-timers` | List and add first-timers |
 | `GET .../:firstTimerId/history`, `POST .../status`, `/assign`, `/remove-details` | Follow-up |
+| `GET /branches/:id/messages`, `POST .../messages/preview`, `POST .../messages/:messageId/confirm` | History, check people and cost, send |
+| `GET .../message-groups`, `GET .../message-suggestions` | ChurchApps groups; birthdays today and first-timers to welcome |
+| `POST .../opt-outs`, `POST .../sms-settings` | Stop messages to a number; set the number people call to stop |
+
+## SMS
+
+- **Practice by default.** Nothing real is sent unless `MESSAGING_LIVE=true`. Live also needs `SMS_TEST_NUMBERS`: a list that blocks every other number, or `ALL` once the owner approves.
+- To try the provider without sending, set `BULKSMS_API_URL` to its sandbox address (see `.env.example`).
+- A preview fixes the people and price for 15 minutes. Confirming queues it, and the service sends in the background between 8am and 8pm Lagos time, on the same day only.
+- **Never retry an unclear answer.** The provider has no protection against sending twice, so those are marked UNKNOWN. Only "could not be reached" is tried again.
+- Five refusals in a row stop the message, for example when the account has no credit.
+- Consent and opt-outs are checked at the preview and again just before each SMS.
+- Phones and first names are erased from history after 90 days, and from unused previews after about an hour. Opt-out numbers are kept, or the person would get messages again.
+- To change provider, write another `MessageProvider` in `src/messages/provider.ts`.
 
 ## Headcount and first-timers
 

@@ -17,6 +17,7 @@ export const CAN = {
   manageFirstTimers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   /** Add, and work with those they added or were given. */
   workFirstTimers: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN", "FOLLOW_UP_WORKER"],
+  sendMessages: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"]
 } satisfies Record<string, Role[]>;
 

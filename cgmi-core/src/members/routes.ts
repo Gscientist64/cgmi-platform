@@ -1,10 +1,10 @@
 import express, { type Request, type Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
-import { CAN, HttpError, requireOpenBranch } from "../access.ts";
+import { CAN, HttpError } from "../access.ts";
 import { audit, transaction } from "../db.ts";
 import { checkFile, COLUMNS, FileProblem, isUnder18, today } from "./check.ts";
-import { ChurchApps, isoDay } from "./churchapps.ts";
+import { isoDay, openInChurchApps } from "./churchapps.ts";
 import { asExisting, IMPORT, runImport, undoImport } from "./import.ts";
 import { WORDING, WORDING_VERSION } from "./wording.ts";
 
@@ -16,14 +16,7 @@ const consentBody = z.strictObject({ personId: z.string().min(1).max(64), obtain
 export function memberRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
   const router = express.Router();
 
-  /** The branch must be open, within the user's reach for this job, and the one they are signed in to in ChurchApps. */
-  async function open(req: Request): Promise<{ branchId: string; ca: ChurchApps }> {
-    const branchId = uuid.parse(req.params.branchId);
-    const unit = await requireOpenBranch(pool, req.user, branchId, CAN.manageMembers);
-    if (!unit.church) throw new HttpError(409, "This branch is not linked to ChurchApps yet. Ask your HQ admin.");
-    if (req.churchApps.churchId !== unit.church) throw new HttpError(409, "Switch to this branch first, then try again.");
-    return { branchId, ca: new ChurchApps(churchAppsUrl, req.churchApps.token) };
-  }
+  const open = (req: Request) => openInChurchApps(pool, req, churchAppsUrl, CAN.manageMembers);
   const readable = <T>(work: () => T): T => { try { return work(); } catch (e) { if (e instanceof FileProblem) throw new HttpError(400, e.message); throw e; } };
 
   router.get("/member-import-template", (_req, res) => { res.type("text/csv").attachment("cgmi-members.csv").send("\uFEFF" + COLUMNS.join(",") + "\r\n"); });

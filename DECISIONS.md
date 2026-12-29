@@ -155,3 +155,12 @@ Also found:
 - ChurchApps can hold guests as people, but anyone who may view people there sees all of them. A follow-up worker could not be limited to their own list.
 - Cost: cgmi-core now holds first-timers' names and phone numbers. They can be erased, and are kept out of the audit log.
 - A first-timer who joins must be added to ChurchApps as a member separately.
+
+## 004: SMS through BulkSMSNigeria, sent only after a person confirms
+
+- **Decided:** 29/12/2026, as part of the approved Days 7-8 plan
+- **Provider:** published price of ₦6.49 a part before 7.5% VAT, a free sandbox, and delivery reports that can be asked for without a public web address. Read from its public pages; not yet tried with an account. Termii is the backup.
+- **Weak points found:** no protection against a repeated send after one minute, and its delivery callbacks are not signed. So we never retry an unclear send, and we ask for reports instead of accepting callbacks.
+- **Birthday and first-timer messages need a person to confirm them.** Cost: if nobody opens the page that day, no birthday message goes. Benefit: no stored ChurchApps key, and the rule on confirming bulk sends holds.
+- **Opt-out by phone call for now**, because a named sender cannot receive replies.
+- **Not settled:** which church messages may use the Do Not Disturb route, and whether 8am to 8pm is a written rule. Ask the provider.
