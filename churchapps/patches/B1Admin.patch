@@ -1,3 +1,39 @@
+diff --git a/index.html b/index.html
+index 68e7390..b651892 100644
+--- a/index.html
++++ b/index.html
+@@ -10,13 +10,13 @@
+     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+     <link
+       href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700&display=swap"
+-      rel="stylesheet"
++      rel="stylesheet" media="print" onload="this.media='all'"
+     />
+     <link rel="stylesheet" href="/css/all.css?v=1" />
+     <link rel="stylesheet" href="/apphelper/css/styles.css"  />
+     <link
+       rel="stylesheet"
+-      href="https://fonts.googleapis.com/icon?family=Material+Icons"
++      href="https://fonts.googleapis.com/icon?family=Material+Icons" media="print" onload="this.media='all'"
+     />
+     <title>B1.church Admin</title>
+     <style>
+@@ -25,11 +25,14 @@
+         body { padding-bottom: env(safe-area-inset-bottom); }
+         #site-toolbar { padding-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right)); }
+       }
++      #cgmi-start { font: 18px/1.5 Roboto, system-ui, sans-serif; text-align: center; padding: 30vh 24px 0; }
++      #cgmi-slow { opacity: 0; animation: cgmi-show 0s 8s forwards; }
++      @keyframes cgmi-show { to { opacity: 1; } }
+     </style>
+   </head>
+   <body>
+     <noscript>You need to enable JavaScript to run this app.</noscript>
+-    <div id="root"></div>
++    <div id="root"><div id="cgmi-start" role="status">Loading…<p id="cgmi-slow">Your connection is slow. The first visit takes longest.</p></div></div>
+     <script type="module" src="/src/index.tsx"></script>
+   </body>
+ </html>
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
 index 7997eca..9498ef6 100644
 --- a/src/Authenticated.tsx
@@ -200,17 +236,30 @@ index 0000000..453cb37
 +    </Box>
 +  );
 +};
+diff --git a/src/cgmi/DraftNotice.tsx b/src/cgmi/DraftNotice.tsx
+new file mode 100644
+index 0000000..73d3848
+--- /dev/null
++++ b/src/cgmi/DraftNotice.tsx
+@@ -0,0 +1,5 @@
++import React from "react";
++import { Alert, Button } from "@mui/material";
++import { text } from "./text";
++
++export const DraftNotice: React.FC<{ show: boolean; onClear: () => void }> = ({ show, onClear }) => (show ? <Alert severity="info" sx={{ mb: 2 }} data-testid="cgmi-draft" action={<Button size="large" onClick={onClear}>{text.draft.clear}</Button>}>{text.draft.kept}</Alert> : null);
 diff --git a/src/cgmi/FirstTimerForm.tsx b/src/cgmi/FirstTimerForm.tsx
 new file mode 100644
-index 0000000..80c27f2
+index 0000000..28f8e17
 --- /dev/null
 +++ b/src/cgmi/FirstTimerForm.tsx
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,77 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, FormControlLabel, TextField, Typography } from "@mui/material";
 +import { useQuery } from "@tanstack/react-query";
 +import { cgmiGet } from "./cgmiApi";
 +import { todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
 +import { text } from "./text";
 +import { submitEntry } from "./unsent";
 +
@@ -220,11 +269,12 @@ index 0000000..80c27f2
 +
 +export const FirstTimerForm: React.FC<{ branchId: string; onSent: () => void }> = ({ branchId, onSent }) => {
 +  const wording = useQuery<Wording, Error>({ queryKey: ["cgmi-wording"], queryFn: () => cgmiGet("/consent-wording"), retry: false });
-+  const [f, setF] = React.useState(EMPTY);
-+  const [date, setDate] = React.useState(todayText);
++  const draft = useDraft("first-timer", branchId, () => ({ ...EMPTY, date: todayText() }), (v) => !!(v.name || v.phone || v.invitedBy || v.guardianName || v.guardianPhone));
++  const f = draft.value;
++  const date = f.date;
 +  const [notice, setNotice] = React.useState<{ severity: "success" | "error" | "warning"; message: string } | null>(null);
 +  const [busy, setBusy] = React.useState(false);
-+  const set = (change: Partial<typeof EMPTY>) => setF((old) => ({ ...old, ...change }));
++  const set = draft.change;
 +  const field = (key: "name" | "phone" | "invitedBy" | "guardianName" | "guardianPhone", label: string) => (
 +    <TextField fullWidth margin="normal" label={label} value={f[key]} onChange={(e) => set({ [key]: e.target.value })} slotProps={{ htmlInput: { maxLength: 120, autoComplete: "off", ...(key.toLowerCase().includes("phone") ? { inputMode: "tel" as const } : {}) } }} />
 +  );
@@ -256,7 +306,7 @@ index 0000000..80c27f2
 +    const result = await submitEntry<{ samePhone: boolean }>({ id, kind: "firstTimer", branchId, path: "/branches/" + branchId + "/first-timers", label: name + " · " + date, body });
 +    setBusy(false);
 +    if (result.state === "refused") { setNotice({ severity: "error", message: result.message || text.unsent.full }); return; }
-+    setF(EMPTY);
++    draft.clear({ date });
 +    if (result.state === "waiting") { setNotice({ severity: "warning", message: text.unsent.kept }); return; }
 +    setNotice(result.answer.samePhone ? { severity: "warning", message: t.samePhone } : { severity: "success", message: text.saved });
 +    onSent();
@@ -264,17 +314,18 @@ index 0000000..80c27f2
 +  return (
 +    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} sx={{ mb: 4 }}>
 +      <Typography variant="h5" component="h2">{t.add}</Typography>
++      <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
 +      <FormControlLabel label={t.isChild} control={<Checkbox checked={f.isChild} onChange={(e) => set({ isChild: e.target.checked, phone: "", guardianName: "", guardianPhone: "", storage: false, sms: false, whatsapp: false })} />} />
 +      {field("name", t.name)}
 +      {f.isChild ? <>{field("guardianName", t.guardianName)}{field("guardianPhone", t.guardianPhone)}</> : field("phone", t.phone)}
-+      <TextField fullWidth margin="normal" label={t.visitedOn} value={date} onChange={(e) => setDate(e.target.value)} />
++      <TextField fullWidth margin="normal" label={t.visitedOn} value={date} onChange={(e) => set({ date: e.target.value })} />
 +      {field("invitedBy", t.invitedBy)}
 +      {wording.data?.version.startsWith("DRAFT") && <Alert severity="warning" sx={{ my: 1 }}>{text.members.draft}</Alert>}
 +      {wording.error && !wording.data && <Alert severity="error" action={<Button size="large" onClick={() => void wording.refetch()}>{text.retry}</Button>}>{text.failed}</Alert>}
 +      {consent("storage", text.members.storage, f.isChild ? wording.data?.FIRST_TIMER_CHILD : wording.data?.FIRST_TIMER)}
 +      {consent("sms", text.members.sms, wording.data?.SMS)}
 +      {consent("whatsapp", text.members.whatsapp, wording.data?.WHATSAPP)}
-+      <Button type="submit" fullWidth size="large" variant="contained" disabled={busy || !wording.data}>{text.save}</Button>
++      <Button type="submit" fullWidth size="large" variant="contained" disabled={busy || !wording.data}>{busy ? text.saving : text.save}</Button>
 +      {notice && <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert>}
 +    </Box>
 +  );
@@ -392,7 +443,7 @@ index 0000000..badc99f
 +export const FirstTimersPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <FirstTimers branchId={branchId} />}</BranchPage>;
 diff --git a/src/cgmi/HeadcountPage.tsx b/src/cgmi/HeadcountPage.tsx
 new file mode 100644
-index 0000000..28ef99c
+index 0000000..789ddb0
 --- /dev/null
 +++ b/src/cgmi/HeadcountPage.tsx
 @@ -0,0 +1,129 @@
@@ -402,6 +453,8 @@ index 0000000..28ef99c
 +import { BranchPage } from "./BranchPage";
 +import { cgmiGet, cgmiPatch, CgmiError } from "./cgmiApi";
 +import { fromIso, todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
 +import { text } from "./text";
 +import { submitEntry, useUnsent } from "./unsent";
 +import { UnsentList } from "./UnsentList";
@@ -464,10 +517,8 @@ index 0000000..28ef99c
 +  const { data, error, refetch } = useQuery<{ canRecord: boolean; items: Headcount[] }, Error>({ queryKey: ["cgmi-headcounts", branchId], queryFn: () => cgmiGet(base), retry: false });
 +  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-headcounts", branchId] });
 +  const unsent = useUnsent("headcount", branchId, refresh);
-+  const [date, setDate] = React.useState(todayText);
-+  const [service, setService] = React.useState<Service>("SUNDAY_1");
-+  const [specialName, setSpecialName] = React.useState("");
-+  const [counts, setCounts] = React.useState(EMPTY);
++  const draft = useDraft("headcount", branchId, () => ({ date: todayText(), service: "SUNDAY_1" as Service, specialName: "", counts: EMPTY }), (v) => !!v.specialName || GROUPS.some((g) => v.counts[g]));
++  const { date, service, specialName, counts } = draft.value;
 +  const [notice, setNotice] = React.useState<Notice | null>(null);
 +  const [busy, setBusy] = React.useState(false);
 +  const [correcting, setCorrecting] = React.useState<Headcount | null>(null);
@@ -483,8 +534,7 @@ index 0000000..28ef99c
 +    const result = await submitEntry<Headcount>({ id, kind: "headcount", branchId, path: base, label: date + " · " + nameOf({ service, ...special }), body: { id, heldOn, service, ...special, ...numbers } });
 +    setBusy(false);
 +    if (result.state === "refused") { setNotice({ severity: "error", message: result.message || text.unsent.full }); return; }
-+    setCounts(EMPTY);
-+    setSpecialName("");
++    draft.clear({ date, service });
 +    setNotice(result.state === "sent" ? { severity: "success", message: text.saved } : { severity: "warning", message: text.unsent.kept });
 +    if (result.state === "sent") refresh();
 +  };
@@ -495,13 +545,14 @@ index 0000000..28ef99c
 +      {error && !data && <Alert severity="error" action={<Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>{error instanceof CgmiError ? error.message : text.failed}</Alert>}
 +      {data?.canRecord && (
 +        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }} sx={{ mb: 4 }}>
-+          <TextField fullWidth margin="normal" label={text.date} value={date} onChange={(e) => setDate(e.target.value)} />
-+          <TextField select fullWidth margin="normal" label={t.service} value={service} onChange={(e) => setService(e.target.value as Service)}>
++          <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++          <TextField fullWidth margin="normal" label={text.date} value={date} onChange={(e) => draft.change({ date: e.target.value })} />
++          <TextField select fullWidth margin="normal" label={t.service} value={service} onChange={(e) => draft.change({ service: e.target.value as Service })}>
 +            {(Object.keys(t.services) as Service[]).map((s) => <MenuItem key={s} value={s}>{t.services[s]}</MenuItem>)}
 +          </TextField>
-+          {service === "SPECIAL" && <TextField fullWidth margin="normal" label={t.specialName} value={specialName} onChange={(e) => setSpecialName(e.target.value)} slotProps={{ htmlInput: { maxLength: 80 } }} />}
-+          <CountFields value={counts} onChange={setCounts} />
-+          <Button type="submit" fullWidth size="large" variant="contained" disabled={busy}>{text.save}</Button>
++          {service === "SPECIAL" && <TextField fullWidth margin="normal" label={t.specialName} value={specialName} onChange={(e) => draft.change({ specialName: e.target.value })} slotProps={{ htmlInput: { maxLength: 80 } }} />}
++          <CountFields value={counts} onChange={(next) => draft.change({ counts: next })} />
++          <Button type="submit" fullWidth size="large" variant="contained" disabled={busy}>{busy ? text.saving : text.save}</Button>
 +          {notice && <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert>}
 +        </Box>
 +      )}
@@ -1139,13 +1190,13 @@ index 0000000..6b59608
 +export const cgmiFile = async (path: string): Promise<Blob> => (await send(path)).blob();
 diff --git a/src/cgmi/dates.ts b/src/cgmi/dates.ts
 new file mode 100644
-index 0000000..cd469d2
+index 0000000..9e55798
 --- /dev/null
 +++ b/src/cgmi/dates.ts
 @@ -0,0 +1,13 @@
-+/** DD/MM/YYYY to YYYY-MM-DD, or null. */
++/** DD/MM/YYYY, also typed with dots, dashes or spaces, to YYYY-MM-DD, or null. */
 +export const toIso = (value: string) => {
-+  const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(value.trim());
++  const m = /^(\d{1,2})[/.\- ](\d{1,2})[/.\- ](\d{4})$/.exec(value.trim());
 +  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : null;
 +};
 +export const fromIso = (iso: string) => iso.split("-").reverse().join("/");
@@ -1156,12 +1207,56 @@ index 0000000..cd469d2
 +};
 +export const naira = (kobo: number) => "₦" + (kobo / 100).toLocaleString("en-NG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 +export const todayText = () => new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" });
+diff --git a/src/cgmi/draft.ts b/src/cgmi/draft.ts
+new file mode 100644
+index 0000000..de9008f
+--- /dev/null
++++ b/src/cgmi/draft.ts
+@@ -0,0 +1,38 @@
++import React from "react";
++import { UserHelper } from "@churchapps/apphelper";
++
++/**
++ * Keeps a half-typed form on the phone, so a reload or a flat battery does not lose it. Kept per signed-in user and
++ * branch, wiped as soon as the form is empty again, and dropped after a day.
++ */
++const PREFIX = "cgmi-draft:";
++const KEEP_MS = 24 * 60 * 60 * 1000;
++
++const read = <T extends object>(key: string): T | null => {
++  try {
++    const saved = JSON.parse(localStorage.getItem(key) || "null");
++    if (!saved || !(Date.now() - saved.at < KEEP_MS)) { localStorage.removeItem(key); return null; }
++    return saved.value as T;
++  } catch {
++    return null;
++  }
++};
++/** Also clears old drafts of anyone else who used this phone. */
++const dropOld = () => { try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIX)).forEach((k) => read(k)); } catch { /* storage unavailable */ } };
++
++export const useDraft = <T extends object>(form: string, branchId: string, initial: () => T, isTyped: (value: T) => boolean) => {
++  const key = PREFIX + (UserHelper.user?.id || "") + ":" + branchId + ":" + form;
++  const [start] = React.useState(() => { dropOld(); return read<T>(key); });
++  const [value, setValue] = React.useState<T>(() => ({ ...initial(), ...start }));
++  const [restored, setRestored] = React.useState(start !== null);
++  const typed = isTyped(value);
++  React.useEffect(() => {
++    try {
++      if (typed) localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }));
++      else localStorage.removeItem(key);
++    } catch { /* storage full or unavailable: the form still works */ }
++  }, [key, typed, value]);
++  const change = (next: Partial<T>) => setValue((old) => ({ ...old, ...next }));
++  const clear = (keep: Partial<T> = {}) => { setValue({ ...initial(), ...keep }); setRestored(false); };
++  return { value, change, clear, restored: restored && typed };
++};
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100644
-index 0000000..eb56d2d
+index 0000000..cfb0dc7
 --- /dev/null
 +++ b/src/cgmi/text.ts
-@@ -0,0 +1,197 @@
+@@ -0,0 +1,199 @@
 +/** All CGMI wording in one place, ready for translation. */
 +export const text = {
 +  title: "CGMI branches",
@@ -1224,6 +1319,8 @@ index 0000000..eb56d2d
 +  saved: "Saved.",
 +  noBranch: "There is no branch here for you yet. Ask your HQ admin.",
 +  lost: "The connection was lost. Nothing was changed. Try again.",
++  saving: "Saving…",
++  draft: { kept: "We kept what you had typed.", clear: "Clear" },
 +  unsent: {
 +    kept: "No connection. This is kept on this phone and will be sent when the connection returns.",
 +    title: (n: number) => (n === 1 ? "1 entry not sent yet" : `${n} entries not sent yet`),

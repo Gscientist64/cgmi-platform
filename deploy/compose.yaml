@@ -1,0 +1,12 @@
+# Test setup on this computer only. Day 13 adds the real address and the other services.
+name: cgmi-web
+services:
+  web:
+    image: caddy:2-alpine
+    environment:
+      SITE: ":8090"
+      CHURCHAPPS: host.docker.internal:18084
+      CGMI_CORE: host.docker.internal:4000
+    ports: ["127.0.0.1:8090:8090"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "./dist:/srv/admin:ro"]
+    extra_hosts: ["host.docker.internal:host-gateway"]

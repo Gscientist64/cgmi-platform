@@ -40,10 +40,29 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 - A regional overseer can sign in and sees only their own area. They need an account in at least one ChurchApps branch to sign in.
 - The CGMI page now shows only the buttons a person's role allows.
 
+## Day 12: built, real phone test not done (29/12/2026)
+
+Measured in a phone-sized browser with a slowed processor, at 400 kbps:
+
+| | Target | 0.4 s delay per request | 2 s delay per request |
+|---|---|---|---|
+| First visit, until sign-in shows | 30 s | 18 s (60 s without compression) | 25 s |
+| Later visit, headcount ready | 10 s | 8 s | **19 s, missed** |
+| Saving a headcount | 5 s | 1 s | 3 s |
+
+- First words show within 1 to 2 seconds instead of a blank page.
+- Half-typed headcounts and first-timers survive a reload. They are kept per person and dropped after a day.
+- All CGMI pages fit at 320 pixels wide with large text.
+- After an update, an open page reloads itself once and gets the new version.
+- **Still to do:** the main tasks on a real cheap Android phone. Steps are in `deploy/README.md`.
+
 ## Known gaps
 
+- With very long delays, opening a page takes about 19 seconds, because ChurchApps makes many small requests one after another when it starts.
+- Half-typed entries are not encrypted on the phone.
+- The app still loads fonts from Google, and a visit that included the People page also contacted Stripe.
+- B1App also contains ChurchApps' error reporting. Turn it off before members use it.
 - Reports have no member totals. cgmi-core can read a branch's members only while someone is signed in to that branch.
-- The all-branches answer is about 74 KB for 200 branches. Turn on compression when deploying (Day 13).
 - Giving is in MVP 2. ChurchApps still has its own donation screens. Do not use them for real gifts: they let recorded gifts be edited and deleted.
 - The provider code was written from public documentation and tested against a stand-in, never against BulkSMSNigeria itself.
 - Under-18s get no SMS, so a guardian who agreed for a child first-timer is not messaged either.
@@ -71,6 +90,6 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 
 ## Next
 
-Day 12: mobile pass on a cheap Android phone and slow 3G. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
+Finish Day 12 on a real phone. Then Day 13: security review, deploy, backup. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
 
 Still open from Days 7-8: a real send to test numbers, which needs the owner's BulkSMSNigeria account.

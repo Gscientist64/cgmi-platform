@@ -34,6 +34,12 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **8. Weekly report and all-branches pages.** `/cgmi/report` and `/cgmi/all-branches`. New files `ReportPage.tsx` and `DashboardPage.tsx` in `src/cgmi/`, and two more routes in `src/Authenticated.tsx`. The CGMI page now shows only the buttons a person's role allows.
 
+**9. First screen on a slow phone.** `index.html` shows "Loading…" straight away and no longer waits for Google's fonts.
+
+**10. Half-typed forms.** New files `draft.ts` and `DraftNotice.tsx` in `src/cgmi/`, used by the headcount and first-timer forms.
+
+**Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.
+
 ## Known gap
 
 B1App (the member app) has no background renewal yet. It renews when opened, but a member who keeps it open for more than an hour may need to reopen it. Fix this before members use it.

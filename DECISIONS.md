@@ -171,3 +171,12 @@ Also found:
 - Cash offerings, Paystack and receipts are not built in the MVP. No giving code exists yet, so nothing was removed.
 - The weekly report and HQ dashboard will show no money received.
 - The money rules in `CLAUDE.md` stay, and apply when this work starts.
+
+## 006: Caddy in front, and the "selfhost" build
+
+- **Decided:** 29/12/2026, as part of the approved Day 12 plan
+- **Caddy** serves the app and passes requests to ChurchApps and cgmi-core on one address.
+- **Found:** B1Admin includes Sentry, an error-reporting service, set to ChurchApps' own account in the USA with personal details on and some screen recording (`src/index.tsx`). It stays off on localhost, but would switch on at a real address. `REACT_APP_STAGE=selfhost` turns it off (`src/helpers/sentryEnabled.ts`). Checked on an address other than localhost: Sentry was not contacted.
+- **B1App has Sentry too.** Check it before members use the member app.
+- **Still contacted:** Google for fonts, and Stripe during a visit that included the People page.
+- **Not changed:** ChurchApps' `sw.js`. Ordinary browser storage met the targets, so there was no need. Only code is stored. Answers holding people's details are marked "do not store".

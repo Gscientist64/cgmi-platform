@@ -1,0 +1,42 @@
+# One address for everything: the admin app, ChurchApps and cgmi-core. SITE is set in compose.yaml.
+{
+	admin off
+}
+{$SITE} {
+	encode zstd gzip
+
+	handle_path /api/* {
+		# ChurchApps does not say so itself: phones must not store answers that hold people's details. Pictures may be kept.
+		@private not path /content/*
+		header @private ?Cache-Control "no-store"
+		reverse_proxy {$CHURCHAPPS}
+	}
+	handle_path /cgmi-api/* {
+		reverse_proxy {$CGMI_CORE}
+	}
+	handle_path /admin/* {
+		root * /srv/admin
+		# File names in assets change with their content, so phones keep them and never ask again.
+		# A file that is gone after an update must be a plain 404, never the page, or a phone would store the wrong thing.
+		handle /assets/* {
+			@found file
+			header @found Cache-Control "public, max-age=31536000, immutable"
+			file_server {
+				precompressed br gzip
+			}
+		}
+		handle {
+			@wording path /locales/* /apphelper/* /css/* /images/*
+			header @wording Cache-Control "public, max-age=86400"
+			# The page itself is always asked for, so a new version is picked up at once.
+			@page not path /locales/* /apphelper/* /css/* /images/*
+			header @page Cache-Control "no-cache"
+			try_files {path} /index.html
+			file_server {
+				precompressed br gzip
+			}
+		}
+	}
+	redir /admin /admin/
+	redir / /admin/
+}
