@@ -63,8 +63,8 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 
 | Feature | Phase |
 |---|---|
-| Cash offerings and tithes, receipts, audit log | 1 |
-| Paystack online giving | 1 (test mode) |
+| Cash offerings and tithes, receipts, audit log | 2 |
+| Paystack online giving | 2 (test mode first) |
 | Payment links, bank transfer, USSD through the payment provider | 2 |
 | Expenses with approval | 2 |
 | Remittances from branch to HQ: due, paid, outstanding | 2 |

@@ -13,9 +13,12 @@ The plan assumes 14 working days. If there are fewer, use the cut list at the en
 5. First-timer capture, assignment and follow-up status
 6. Bulk SMS, with cost shown before sending
 7. WhatsApp click-to-chat links (official API sending comes later)
-8. Giving: record cash offerings, and Paystack in test mode
-9. Weekly branch report and an HQ dashboard
-10. Projection: FreeShow installed as it is
+8. Weekly branch report and an HQ dashboard, without giving figures
+9. Projection: FreeShow installed as it is
+
+## Moved to MVP 2 (29/12/2026)
+
+All giving and payments: cash offerings and tithes, Paystack, and receipts. The finance officer role stays, but has nothing to do until then.
 
 ## Not in the MVP
 
@@ -56,7 +59,7 @@ Do not extend this test past day 2.
 | 5 | Members, families, CSV import | 200 invented members import, with errors listed by row |
 | 6 | Headcount and first-timers | Both can be entered on a phone |
 | 7-8 | Bulk SMS, opt-out, history, birthday and first-timer messages | A send to test numbers shows cost first and status after |
-| 9-10 | Cash giving, Paystack test mode, receipts | A repeated webhook creates only one record |
+| 9-10 | Moved to MVP 2: cash giving, Paystack, receipts | |
 | 11 | Branch report and HQ dashboard | HQ totals equal the sum of the branches |
 | 12 | Mobile pass on a cheap Android phone | Main tasks work on slow 3G |
 | 13 | Security review, deploy, backup | A backup has been restored successfully |
@@ -70,15 +73,14 @@ These depend on other people and cannot be sped up by code.
 - [ ] SMS provider account and sender ID application (3-11 characters, for example `CGMI`)
 - [ ] Ask the SMS provider to enable its route for numbers on Do Not Disturb, and ask which church messages may use it
 - [ ] Meta business verification and a dedicated WhatsApp number
-- [ ] Paystack account in the church's name, not a personal one
+- [ ] For MVP 2: Paystack account in the church's name, not a personal one
 - [ ] FreeShow on the media computer: import songs, try it at rehearsal
 - [ ] Domain name and hosting; legal advice on hosting member data outside Nigeria
 
 ## If time runs short, cut in this order
 
-1. Paystack (keep cash recording)
-2. Birthday messages
-3. Regional and national levels (keep Branch and HQ)
-4. Families
+1. Birthday messages
+2. Regional and national levels (keep Branch and HQ)
+3. Families
 
 **Never cut:** branch isolation, audit log, consent, backups.

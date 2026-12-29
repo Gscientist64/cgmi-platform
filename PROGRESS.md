@@ -34,6 +34,7 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 
 ## Known gaps
 
+- Giving is in MVP 2. ChurchApps still has its own donation screens. Do not use them for real gifts: they let recorded gifts be edited and deleted.
 - The provider code was written from public documentation and tested against a stand-in, never against BulkSMSNigeria itself.
 - Under-18s get no SMS, so a guardian who agreed for a child first-timer is not messaged either.
 - The daily limit counts the estimate, even for messages that stopped early.
@@ -61,4 +62,4 @@ ChurchApps tested and accepted as the base. See `DECISIONS.md`.
 
 ## Next
 
-The next item in `MVP_PLAN.md`. Write a plan and get approval first.
+Day 11: branch report and HQ dashboard. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.

@@ -164,3 +164,10 @@ Also found:
 - **Birthday and first-timer messages need a person to confirm them.** Cost: if nobody opens the page that day, no birthday message goes. Benefit: no stored ChurchApps key, and the rule on confirming bulk sends holds.
 - **Opt-out by phone call for now**, because a named sender cannot receive replies.
 - **Not settled:** which church messages may use the Do Not Disturb route, and whether 8am to 8pm is a written rule. Ask the provider.
+
+## 005: Giving and payments move to MVP 2
+
+- **Decided:** 29/12/2026, by the owner
+- Cash offerings, Paystack and receipts are not built in the MVP. No giving code exists yet, so nothing was removed.
+- The weekly report and HQ dashboard will show no money received.
+- The money rules in `CLAUDE.md` stay, and apply when this work starts.
