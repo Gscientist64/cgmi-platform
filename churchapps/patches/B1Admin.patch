@@ -1,0 +1,209 @@
+diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
+index 7997eca..cd02907 100644
+--- a/src/Authenticated.tsx
++++ b/src/Authenticated.tsx
+@@ -19,8 +19,10 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+ import { getDefaultRegion } from "./helpers/uiLocale";
+ import { useThemeMode } from "./ThemeContext";
+ import { CustomizationProvider } from "./customizations/CustomizationContext";
++import { useSessionRenewal } from "./cgmi/useSessionRenewal";
+ 
+ const PeoplePage = React.lazy(() => import("./people/PeoplePage").then((module) => ({ default: module.PeoplePage })));
++const CgmiPage = React.lazy(() => import("./cgmi/CgmiPage").then((module) => ({ default: module.CgmiPage })));
+ const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
+ const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
+ const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
+@@ -108,6 +110,7 @@ export const Authenticated: React.FC = () => {
+   const navigate = useNavigate();
+ 
+   const context = React.useContext(UserContext);
++  useSessionRenewal();
+ 
+   if (context) {
+     UserHelper.currentUserChurch = context.userChurch;
+@@ -180,6 +183,7 @@ export const Authenticated: React.FC = () => {
+         <Route element={<LayoutWithWrapper />}>
+           <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
+           <Route path="/admin" element={<AdminPage />} />
++          <Route path="/cgmi" element={<CgmiPage />} />
+           <Route path="/people/notes" element={<NotesPage />} />
+           <Route path="/people/demographics" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <DemographicsPage /> : <Navigate to="/" replace />} />
+           <Route path="/people/:id" element={UserHelper.checkAccess(Permissions.membershipApi.people.view) ? <PersonPage /> : <Navigate to="/" replace />} />
+diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
+new file mode 100644
+index 0000000..31a62b0
+--- /dev/null
++++ b/src/cgmi/CgmiPage.tsx
+@@ -0,0 +1,50 @@
++import React from "react";
++import { useQuery } from "@tanstack/react-query";
++import { Alert, Box, Button, Chip, List, ListItem, ListItemText, Typography } from "@mui/material";
++import { UserHelper } from "@churchapps/apphelper";
++import { cgmiGet, CgmiError, type Unit } from "./cgmiApi";
++import { text } from "./text";
++
++/** Tree order. A unit whose parent the user may not see starts at the left edge. */
++const inTreeOrder = (units: Unit[]) => {
++  const ids = new Set(units.map((u) => u.id));
++  const rows: { unit: Unit; depth: number }[] = [];
++  const add = (unit: Unit, depth: number) => {
++    rows.push({ unit, depth });
++    units.filter((u) => u.parentId === unit.id).forEach((u) => add(u, depth + 1));
++  };
++  units.filter((u) => !u.parentId || !ids.has(u.parentId)).forEach((u) => add(u, 0));
++  return rows;
++};
++
++export const CgmiPage: React.FC = () => {
++  const { data, error, isPending, refetch } = useQuery<Unit[], Error>({
++    queryKey: ["cgmi-units", UserHelper.user?.id],
++    queryFn: () => cgmiGet<Unit[]>("/units"),
++    retry: false
++  });
++  const noAccess = error instanceof CgmiError && error.status === 403;
++  return (
++    <Box sx={{ p: { xs: 2, md: 4 }, maxWidth: 800 }}>
++      <Typography variant="h4" component="h1" sx={{ mb: 2 }}>{text.title}</Typography>
++      {isPending && <Typography role="status">{text.loading}</Typography>}
++      {error && (
++        <Alert severity={noAccess ? "info" : "error"} action={noAccess ? undefined : <Button size="large" onClick={() => void refetch()}>{text.retry}</Button>}>
++          {noAccess ? text.noAccess : text.failed}
++        </Alert>
++      )}
++      {data?.length === 0 && <Typography>{text.empty}</Typography>}
++      {data && data.length > 0 && (
++        <List data-testid="cgmi-units">
++          {inTreeOrder(data).map(({ unit, depth }) => (
++            <ListItem key={unit.id} divider sx={{ pl: 1 + depth * 3, gap: 1, flexWrap: "wrap" }}>
++              <ListItemText primary={unit.name} secondary={text.levels[unit.level]} />
++              {!unit.active && <Chip label={text.inactive} />}
++              {unit.level === "BRANCH" && !unit.churchappsChurchId && <Chip label={text.notLinked} color="warning" variant="outlined" />}
++            </ListItem>
++          ))}
++        </List>
++      )}
++    </Box>
++  );
++};
+diff --git a/src/cgmi/cgmiApi.ts b/src/cgmi/cgmiApi.ts
+new file mode 100644
+index 0000000..081d43d
+--- /dev/null
++++ b/src/cgmi/cgmiApi.ts
+@@ -0,0 +1,27 @@
++import { UserHelper } from "@churchapps/apphelper";
++
++const root = import.meta.env.VITE_CGMI_CORE_URL || "http://localhost:4000";
++
++export class CgmiError extends Error {
++  status: number;
++  constructor(status: number, message: string) {
++    super(message);
++    this.status = status;
++  }
++}
++
++export interface Unit {
++  id: string;
++  parentId: string | null;
++  level: "HQ" | "NATIONAL" | "REGION" | "BRANCH";
++  name: string;
++  churchappsChurchId: string | null;
++  active: boolean;
++}
++
++export const cgmiGet = async <T>(path: string): Promise<T> => {
++  const response = await fetch(root + path, { headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || "") } });
++  const body = await response.json().catch(() => null);
++  if (!response.ok) throw new CgmiError(response.status, body?.error || "Error");
++  return body as T;
++};
+diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
+new file mode 100644
+index 0000000..1c64290
+--- /dev/null
++++ b/src/cgmi/text.ts
+@@ -0,0 +1,12 @@
++/** All CGMI wording in one place, ready for translation. */
++export const text = {
++  title: "CGMI branches",
++  loading: "Loading…",
++  empty: "No branches yet.",
++  noAccess: "You have not been given access yet. Ask your HQ admin.",
++  failed: "We could not load the branches. Check your connection and try again.",
++  retry: "Try again",
++  inactive: "Closed",
++  notLinked: "Not linked to ChurchApps",
++  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
++};
+diff --git a/src/cgmi/useSessionRenewal.ts b/src/cgmi/useSessionRenewal.ts
+new file mode 100644
+index 0000000..9d631cd
+--- /dev/null
++++ b/src/cgmi/useSessionRenewal.ts
+@@ -0,0 +1,53 @@
++import React from "react";
++import { ApiHelper, UserHelper } from "@churchapps/apphelper";
++import type { LoginResponseInterface } from "@churchapps/helpers";
++
++const RENEW_BEFORE_MS = 20 * 60 * 1000;
++const CHECK_EVERY_MS = 60 * 1000;
++
++const expiresAt = (jwt?: string): number => {
++  try {
++    return JSON.parse(atob((jwt || "").split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).exp * 1000 || 0;
++  } catch {
++    return 0;
++  }
++};
++
++/**
++ * Branch tokens last one hour. This trades the main sign-in for fresh ones in the background, without redrawing the
++ * page, so nobody loses a half-filled form. The server rebuilds permissions each time, so removed access is dropped.
++ */
++export const useSessionRenewal = () => {
++  React.useEffect(() => {
++    let busy = false;
++    const check = async () => {
++      const current = UserHelper.currentUserChurch;
++      if (busy || !current?.jwt || !UserHelper.user?.jwt || expiresAt(current.jwt) - Date.now() > RENEW_BEFORE_MS) return;
++      busy = true;
++      try {
++        const response: LoginResponseInterface = await ApiHelper.postAnonymous("/users/login", { jwt: UserHelper.user.jwt, appName: "B1Admin" }, "MembershipApi");
++        if (UserHelper.currentUserChurch !== current) return; // switched branch while waiting; the next check handles it
++        if (response?.user?.jwt) UserHelper.user.jwt = response.user.jwt;
++        (response?.userChurches || []).forEach((fresh) => {
++          const known = UserHelper.userChurches?.find((uc) => uc.church?.id === fresh.church?.id);
++          if (fresh.jwt) [known, current.church?.id === fresh.church?.id ? current : undefined].forEach((uc) => uc && Object.assign(uc, { jwt: fresh.jwt, apis: fresh.apis }));
++        });
++        UserHelper.setupApiHelper(current);
++      } catch {
++        // Offline or refused: the next check tries again. Once the token expires, B1Admin sends the user to sign in.
++      } finally {
++        busy = false;
++      }
++    };
++    const onWake = () => { if (document.visibilityState === "visible") void check(); };
++    const timer = window.setInterval(() => void check(), CHECK_EVERY_MS);
++    document.addEventListener("visibilitychange", onWake);
++    window.addEventListener("online", onWake);
++    void check();
++    return () => {
++      window.clearInterval(timer);
++      document.removeEventListener("visibilitychange", onWake);
++      window.removeEventListener("online", onWake);
++    };
++  }, []);
++};
+diff --git a/src/components/Header.tsx b/src/components/Header.tsx
+index 9693bf7..777de3d 100644
+--- a/src/components/Header.tsx
++++ b/src/components/Header.tsx
+@@ -49,6 +49,7 @@ export const Header: React.FC = () => {
+     const donationIcon = donationError ? "error" : "volunteer_activism";
+     const menuItems: { url: string; icon: string; label: string }[] = [];
+     menuItems.push({ url: "/", icon: "home", label: Locale.label("components.wrapper.dash") });
++    menuItems.push({ url: "/cgmi", icon: "account_tree", label: "CGMI" });
+     if (UserHelper.checkAccess(Permissions.membershipApi.people.view)) menuItems.push({ url: "/people", icon: "person", label: Locale.label("components.wrapper.ppl") });
+     else if (UserHelper.checkAccess(Permissions.membershipApi.people.viewNames) && canRecordAttendance()) menuItems.push({ url: "/groups", icon: "person", label: Locale.label("components.wrapper.ppl") });
+     else if (formPermission || isFormMember) menuItems.push({ url: "/forms", icon: "person", label: Locale.label("components.wrapper.ppl") });

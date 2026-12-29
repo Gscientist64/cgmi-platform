@@ -1,0 +1,140 @@
+# Decisions
+
+## 001: Base platform (Days 1-2 test)
+
+- **Tested:** 29/12/2026, with invented data only
+- **Status:** accepted by the owner on 29/12/2026
+- **Decision:** build on ChurchApps, with one ChurchApps church per branch (option B) and cgmi-core beside it. The conditions below are part of the decision.
+
+### Result against the rule in MVP_PLAN.md
+
+The rule is: question 1 or 2 is yes, and 3 and 4 are yes.
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | In A, can a user be limited to one campus, enforced by the API? | **No** |
+| 2 | In B, can one HQ account read every branch? | **Yes**, once it is given a role in each branch |
+| 3 | Can cgmi-core read people, attendance and donations through the API? | **Yes** |
+| 4 | Can cgmi-core reuse the ChurchApps login? | **Yes**, but removed access lasts up to 48 hours |
+| 5 | Can cash donations be recorded in naira? | **Yes**, but not in a way that meets our money rules |
+| 6 | Can our screens be added without rewriting B1Admin? | **Yes** |
+
+The rule is met by question 2, not question 1. Option A (campuses) is ruled out.
+
+### What was tested
+
+| Repository | Commit |
+|---|---|
+| ChurchApps/Api | `d336b1a10719508b67fbba93028c30a3add2190d` |
+| ChurchApps/B1Admin | `5fa37cefc59961a4012b8f8115329348dac55a8c` |
+| ChurchApps/B1App (installed and read, not run) | `61e25fe956eb033784ac5949d3525afa91081688` |
+
+The API and B1Admin ran in Ubuntu (WSL2) with Node 24.24.0, using ChurchApps' own developer launcher. Docker and the production installer were not used.
+
+Everything is in `~/cgmi-eval` in Ubuntu. Test scripts, the main probe's output and screenshots are in `~/cgmi-eval/probes`. Source paths below are relative to the `Api` repository unless stated.
+
+Test data: "Test Branch A" with campuses Ikeja and Lekki, and "Test Branch B" with campus Enugu. Each is a separate ChurchApps church.
+
+## Evidence
+
+### 1. Limit a user to one campus: no
+
+- **Test:** a role whose People, Attendance and Donations permissions carried the Ikeja campus ID got **401 on all three**. It does not narrow access, it removes it.
+- **Test:** an ordinary viewer in the same church saw both campuses' people, headcounts and donations, and could open a Lekki person directly (200).
+- **Source:** `checkAccess` in `node_modules/@churchapps/apihelper/dist/auth/AuthenticatedUser.js` only matches permissions with an empty ID.
+- **Source:** list requests load the whole church: `PersonController.ts:499`, `HeadcountController.ts:26`, `DonationController.ts:148`. `campusId` is only an optional filter that the caller chooses.
+
+### 2. One HQ account reads every branch: yes
+
+- **Test:** one login returned both branches, each with its own token. With those, HQ read people, headcounts and donations in both. Headcounts were A = 203, B = 101, total 304.
+- **Test:** isolation held. A Branch A viewer did not get Branch B at login. Using their Branch A token on Branch B records returned an empty result for the person and 404 for the headcount and donation.
+- **Source:** each church has its own SQLite file, for example `churches/<church id>.sqlite`.
+
+Limits:
+
+- There is no single "all branches" token. HQ and regional users need a role in every branch, so cgmi-core must grant and remove these when branches or postings change.
+- HQ reports must read each branch and add up the results.
+- **Any signed-in user can add themselves to any branch as a Guest** (`ChurchController.ts:424`, `/membership/churches/select`). In the test the guest got 401 for people, households, donations, giving totals and the audit log. They could read the branch's campuses, groups, services and funds, and they appeared in its people list.
+
+### 3. cgmi-core reads people, attendance and donations: yes
+
+- **Test:** an API key with only `people:read`, `attendance:read` and `donations:read` read all three (200).
+- **Test:** the same key was refused when writing a person (401), got nothing for a Branch B person, and stopped working once deleted (401). A request with no token got 401.
+- **Limit:** a key covers one branch, so cgmi-core needs one key per branch, stored as secrets.
+
+### 4. Reuse the ChurchApps login: yes
+
+A small stand-in for cgmi-core checked the ChurchApps token itself, using the shared signing secret (HS256).
+
+| Token | cgmi-core's own check | ChurchApps `/membership/churches/current` |
+|---|---|---|
+| Genuine | accepted | 200 |
+| Branch ID edited | rejected | 404 |
+| Wrong secret | rejected | 404 |
+| `alg: none` | rejected | 404 |
+| Expired | rejected | 404 |
+
+Risks:
+
+- **Removed access is not immediate.** After a user's role was deleted, their old token still read donations (200). Tokens last 48 hours, fixed in `src/shared/helpers/Environment.ts:258`.
+- Whoever holds the signing secret can also create logins. If cgmi-core holds it, protect it like a database password. Asking ChurchApps to check each token avoids sharing it.
+
+### 5. Cash donations in naira: yes, but not safe as our ledger
+
+- **Test:** a church created with country Nigeria got currency `ngn` automatically. A cash gift of 5000.50 NGN was saved and read back correctly.
+- **Fails our rules:**
+  - Amounts are stored as decimals (`"amount" REAL`), not whole kobo.
+  - A recorded gift was overwritten from 5000.50 to 1 (200).
+  - A recorded gift was deleted (200).
+  - A gift in a **closed** batch was changed from 200 to 50 by a user with Edit Donations.
+- The audit log recorded who, when and the new values of an edit, but not the old values. A deletion did record the old values.
+
+### 6. Add our screens to B1Admin: yes
+
+- **Test:** a trial page needed one new 20-line file and **3 added lines** in two existing files (`src/Authenticated.tsx`, `src/components/Header.tsx`). The type check passed.
+- **Test:** in a real browser, the page opened inside B1Admin, called the stand-in cgmi-core with the user's ChurchApps login, and showed the correct branch total. CGMI appeared in the menu palette.
+- **Source:** B1Admin also has a built-in customization system for custom fields, blocks and links on existing screens, set up without code changes. This was read, not tested.
+
+## Conditions of the decision
+
+| Job | Owner |
+|---|---|
+| Login, people, families, basic roles, admin screens, member app | ChurchApps |
+| Branch tree, regional and HQ access, HQ dashboard | cgmi-core |
+| **All giving and finance records** (kobo, reversals, full audit) | cgmi-core |
+| Headcount by men, women and children | cgmi-core |
+| First-timer assignment and follow-up status | cgmi-core |
+| SMS through a Nigerian provider | cgmi-core |
+
+1. Do not give branch staff ChurchApps donation permissions, or there will be two sets of money records.
+2. cgmi-core keeps its own list of who may see which branch and checks it on every request, so removed access takes effect there at once.
+3. Decide how to handle the 48-hour delay and the guest self-join before real member data goes in. Both need a small ChurchApps change or a gateway in front of it.
+4. Pin ChurchApps to a fixed version. Its main branches changed on the day of this test.
+5. Back up both the ChurchApps SQLite folder, including its `keys`, and the cgmi-core database.
+
+**Main cost of this choice:** most of the MVP still gets built in cgmi-core, and one person must run two systems. What ChurchApps saves is login, people, families, the admin interface and a member app. If keeping two systems running looks like too much, building fresh is the reasonable alternative.
+
+## Corrections to CLAUDE.md
+
+| CLAUDE.md says | Found |
+|---|---|
+| SQLite, one file per church; older pages mention MySQL | Confirmed: SQLite with one file per church plus a shared one |
+| Unknown whether permissions can be limited to one campus | They cannot |
+| Docs disagree on the member app | B1App ships a web app manifest and service worker. The old app's repository is now named `DEPRECATED_B1Mobile` |
+| Paystack is not listed | **A Paystack provider is in the code**, on by default, supporting NGN and checking webhook signatures. Its 22 tests pass, but they use a simulated Paystack. It lists refunds as unsupported |
+
+Also found:
+
+- Headcount is a single number. A men/women label sent with it was silently dropped.
+- Text messaging code covers Clearstream, Text In Church, Twilio and WhatsApp. No Nigerian SMS provider was found.
+
+## Not verified
+
+- The production installer, Docker setup, upgrades, and backup and restore.
+- Speed or memory use with many branches or large member lists. The test had two small ones.
+- B1App on a real phone or a slow connection.
+- Paystack against its real test service (no keys were used).
+- Any real SMS or WhatsApp sending.
+- CSV import of members, and family records.
+- Every API route for leaks between branches. Only the routes named above were tested, so Days 3-4 still need the full Branch A / Branch B test.
+- Whether the 3-line B1Admin change stays easy to carry through upstream updates.

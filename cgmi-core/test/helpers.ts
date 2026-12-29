@@ -1,0 +1,49 @@
+// Each test file gets its own empty database on the local PostgreSQL, removed afterwards. Run npm run migrate once first. Invented data only.
+import { randomBytes } from "node:crypto";
+import type { AddressInfo } from "node:net";
+import { SignJWT } from "jose";
+import pg from "pg";
+import { createApp } from "../src/app.ts";
+import { required } from "../src/config.ts";
+import { migrate } from "../src/migrate.ts";
+
+export const SECRET = "test-secret-that-is-long-enough-0123456789";
+export const key = new TextEncoder().encode(SECRET);
+export const token = (id: string, claims: object = {}, exp: string | number = "1h", signWith = key) =>
+  new SignJWT({ id, tokenType: "session", ...claims }).setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime(exp).sign(signWith);
+
+export async function setup() {
+  const ownerUrl = required("MIGRATION_DATABASE_URL"), name = "cgmi_test_" + randomBytes(5).toString("hex");
+  const admin = new pg.Client({ connectionString: ownerUrl });
+  await admin.connect();
+  await admin.query(`CREATE DATABASE ${name}`);
+  const at = (url: string) => { const u = new URL(url); u.pathname = "/" + name; return u.href; };
+  await migrate(at(ownerUrl));
+  const owner = new pg.Pool({ connectionString: at(ownerUrl), max: 2 });
+  const pool = new pg.Pool({ connectionString: at(required("DATABASE_URL")), max: 5 });
+  const server = createApp({ pool, jwtSecret: SECRET, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
+  await new Promise((r) => server.once("listening", r));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+
+  const call = async (method: string, path: string, jwt?: string, body?: unknown, origin?: string) => {
+    const r = await fetch(base + path, { method, headers: { ...(origin ? { Origin: origin } : {}), ...(jwt ? { Authorization: "Bearer " + jwt } : {}), ...(body ? { "Content-Type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, headers: r.headers, body: (await r.json().catch(() => null)) as any };
+  };
+
+  const hq = (await owner.query("INSERT INTO units (level, name) VALUES ('HQ','HQ') RETURNING id")).rows[0].id as string;
+  await owner.query("WITH u AS (INSERT INTO users (churchapps_user_id, display_name) VALUES ('ca-hq','Invented HQ') RETURNING id) INSERT INTO role_assignments (user_id, unit_id, role) SELECT id, $1, 'HQ_ADMIN' FROM u", [hq]);
+  const hqToken = await token("ca-hq");
+  const must = async (path: string, body: unknown) => { const r = await call("POST", path, hqToken, body); if (r.status !== 201) throw new Error(path + " " + JSON.stringify(r)); return r.body; };
+  const unit = async (parentId: string, level: string, n: string): Promise<string> => (await must("/units", { parentId, level, name: n })).id;
+  const grant = async (id: string, unitId: string, role: string): Promise<string> => (await must("/role-assignments", { churchappsUserId: id, displayName: "Invented " + id, unitId, role })).id;
+
+  const nigeria = await unit(hq, "NATIONAL", "Nigeria"), south = await unit(nigeria, "REGION", "South"), north = await unit(nigeria, "REGION", "North");
+  const [a, b, c] = [await unit(south, "BRANCH", "Branch A"), await unit(south, "BRANCH", "Branch B"), await unit(north, "BRANCH", "Branch C")];
+  const close = async () => {
+    await new Promise((r) => server.close(r));
+    await pool.end(); await owner.end();
+    await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
+    await admin.end();
+  };
+  return { call, owner, pool, hqToken, unit, grant, units: { hq, nigeria, south, north, a, b, c }, close };
+}

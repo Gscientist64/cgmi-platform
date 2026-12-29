@@ -1,0 +1,38 @@
+# Changes to ChurchApps
+
+Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` downloads the exact versions below and applies them.
+
+| Repository | Pinned commit | Patch |
+|---|---|---|
+| Api | `d336b1a10719508b67fbba93028c30a3add2190d` | `Api.patch` |
+| B1Admin | `5fa37cefc59961a4012b8f8115329348dac55a8c` | `B1Admin.patch` |
+| B1App | `61e25fe956eb033784ac5949d3525afa91081688` | none |
+
+## Api
+
+**1. People cannot add themselves to a branch.** Before this, any signed-in user could join any branch as a guest and see its campuses, groups, services and funds. Now `/membership/churches/select` and `/membership/people/claim/:churchId` answer 403 unless the branch has already given the person a role or linked their login to a person record.
+- Files: new `src/modules/membership/helpers/selfJoin.ts` and its test; `ChurchController.ts`; `PersonController.ts`
+- `ALLOW_SELF_JOIN=true` restores the original behaviour.
+- Effect: a new member who signs up must be linked by the branch before they can enter it.
+
+**2. Tokens that carry permissions last 1 hour, not 2 days.** Removed access in ChurchApps now ends within an hour.
+- Files: `src/shared/helpers/Environment.ts`, `src/modules/membership/auth/AuthenticatedUser.ts`
+- `CHURCH_JWT_EXPIRATION` changes the length.
+- The main sign-in token still lasts 2 days. It carries no permissions, and ChurchApps refuses to renew sign-ins shorter than 24 hours.
+
+## B1Admin
+
+**3. Background renewal.** `src/cgmi/useSessionRenewal.ts` gets fresh branch tokens about 20 minutes before they expire, without reloading the page. One line in `src/Authenticated.tsx` starts it.
+
+**4. CGMI page.** New files in `src/cgmi/`, a route in `src/Authenticated.tsx` and a menu line in `src/components/Header.tsx`. Set `VITE_CGMI_CORE_URL` when building. It defaults to `http://localhost:4000`.
+
+## Known gap
+
+B1App (the member app) has no background renewal yet. It renews when opened, but a member who keeps it open for more than an hour may need to reopen it. Fix this before members use it.
+
+## Updating ChurchApps
+
+1. Put the new commits in `churchapps/setup.sh` and in the table above, then run it into a new folder.
+2. If a patch no longer applies, redo that change by hand and export the patch again.
+3. In `Api`, run `ALLOW_SELF_JOIN=true yarn test src/modules/membership`, then `yarn test src/modules/membership/helpers/__tests__/selfJoin.test.ts`. Some upstream tests expect self-join, so they need it switched on.
+4. Start the stack and run `node churchapps/leak-test.mjs <path to Api>`. Every line must say PASS.

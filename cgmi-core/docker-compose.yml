@@ -1,0 +1,17 @@
+name: cgmi-core
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: cgmi_owner
+      POSTGRES_PASSWORD: ${DB_OWNER_PASSWORD:?set DB_OWNER_PASSWORD in .env}
+      POSTGRES_DB: cgmi
+      TZ: UTC
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cgmi_owner -d cgmi"]
+      interval: 2s
+      retries: 30
+volumes:
+  db-data:

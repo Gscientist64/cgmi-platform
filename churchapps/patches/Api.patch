@@ -1,0 +1,122 @@
+diff --git a/src/modules/membership/auth/AuthenticatedUser.ts b/src/modules/membership/auth/AuthenticatedUser.ts
+index 64fd74d..5eb3fc6 100644
+--- a/src/modules/membership/auth/AuthenticatedUser.ts
++++ b/src/modules/membership/auth/AuthenticatedUser.ts
+@@ -36,7 +36,7 @@ export class AuthenticatedUser extends BaseAuthenticatedUser {
+     userChurch.groups?.forEach((g) => groupIds.push(g.id));
+     const leaderGroupIds: string[] = [];
+     userChurch.groups?.forEach((g) => { if (g.leader) leaderGroupIds.push(g.id); });
+-    const options: SignOptions = { expiresIn: Environment.jwtExpiration as SignOptions["expiresIn"] };
++    const options: SignOptions = { expiresIn: (Environment.churchJwtExpiration || "1 hour") as SignOptions["expiresIn"] };
+     return jwt.sign(
+       {
+         id: user.id,
+@@ -64,7 +64,7 @@ export class AuthenticatedUser extends BaseAuthenticatedUser {
+     userChurch.groups?.forEach((g) => groupIds.push(g.id));
+     const leaderGroupIds: string[] = [];
+     userChurch.groups?.forEach((g) => { if (g.leader) leaderGroupIds.push(g.id); });
+-    const options: SignOptions = { expiresIn: Environment.jwtExpiration as SignOptions["expiresIn"] };
++    const options: SignOptions = { expiresIn: (Environment.churchJwtExpiration || "1 hour") as SignOptions["expiresIn"] };
+     return jwt.sign(
+       {
+         id: user.id,
+diff --git a/src/modules/membership/controllers/ChurchController.ts b/src/modules/membership/controllers/ChurchController.ts
+index bd11593..116418f 100644
+--- a/src/modules/membership/controllers/ChurchController.ts
++++ b/src/modules/membership/controllers/ChurchController.ts
+@@ -9,6 +9,7 @@ import { AuthenticatedUser } from "../auth/index.js";
+ import { MembershipBaseController } from "./MembershipBaseController.js";
+ import { isDelegated, SESSION_REQUIRED } from "../../../shared/auth/credential.js";
+ import { Utils, Permissions, ChurchHelper, RoleHelper, Environment, HubspotHelper, MauticHelper, GeoHelper, PersonHelper, UserHelper } from "../helpers/index.js";
++import { mayJoinChurch } from "../helpers/selfJoin.js";
+ import { EveryonePermissionHelper } from "../helpers/EveryonePermissionHelper.js";
+ import { Repos } from "../repositories/index.js";
+ import { ArrayHelper } from "@churchapps/apihelper";
+@@ -441,7 +442,9 @@ export class ChurchController extends MembershipBaseController {
+       const store = demoStore();
+       if (store?.sqliteDirectory) await reactivateChurch(store, churchId);
+       return withDemoChurch(churchId, async () => {
+-        const userChurch = (await this.fetchChurchPermissions(au, churchId)) ?? (await this.joinAsMember(au, churchId));
++        const permitted = await this.fetchChurchPermissions(au, churchId);
++        if (!permitted && !(await mayJoinChurch(this.repos, au.id, churchId))) return this.json({ message: "Ask the branch to add you first" }, 403);
++        const userChurch = permitted ?? (await this.joinAsMember(au, churchId));
+         if (!userChurch) return this.json({ message: "Church not found" }, 404);
+         if (demoStore()?.current()?.sqlite) await UserHelper.replaceDomainAdminPermissions([userChurch]);
+         // The membership claim is complete. Resolve the account and Everyone
+diff --git a/src/modules/membership/controllers/PersonController.ts b/src/modules/membership/controllers/PersonController.ts
+index a1c31f1..d650d2b 100644
+--- a/src/modules/membership/controllers/PersonController.ts
++++ b/src/modules/membership/controllers/PersonController.ts
+@@ -1,5 +1,6 @@
+ import { controller, httpPost, httpGet, requestParam, httpDelete } from "inversify-express-utils";
+ import express from "express";
++import { mayJoinChurch } from "../helpers/selfJoin.js";
+ import { MembershipBaseController } from "./MembershipBaseController.js";
+ import { Person, Household, SearchCondition, Group, FormSubmission, Form } from "../models/index.js";
+ import { Repos } from "../repositories/index.js";
+@@ -129,6 +130,7 @@ export class PersonController extends MembershipBaseController {
+   @httpGet("/claim/:churchId")
+   public async claim(@requestParam("churchId") churchId: string, req: express.Request<{}, {}, null>, res: express.Response): Promise<unknown> {
+     return this.actionWrapper(req, res, async (au) => {
++      if (au.churchId !== churchId && !(await mayJoinChurch(this.repos, au.id, churchId))) return this.json({ message: "Ask the branch to add you first" }, 403);
+       return PersonHelper.claim(au, churchId);
+     });
+   }
+diff --git a/src/modules/membership/helpers/__tests__/selfJoin.test.ts b/src/modules/membership/helpers/__tests__/selfJoin.test.ts
+new file mode 100644
+index 0000000..6deabf2
+--- /dev/null
++++ b/src/modules/membership/helpers/__tests__/selfJoin.test.ts
+@@ -0,0 +1,18 @@
++import { afterEach, describe, it } from "node:test";
++import assert from "node:assert/strict";
++import { mayJoinChurch } from "../selfJoin.js";
++
++const repos = { userChurch: { loadByUserId: async (userId: string, churchId: string) => (userId === "u1" && churchId === "c1" ? { id: "link" } : null) } } as never;
++
++describe("mayJoinChurch", () => {
++  afterEach(() => { delete process.env.ALLOW_SELF_JOIN; });
++  it("lets in people the church has already added", async () => assert.equal(await mayJoinChurch(repos, "u1", "c1"), true));
++  it("refuses everyone else by default", async () => {
++    assert.equal(await mayJoinChurch(repos, "u1", "c2"), false);
++    assert.equal(await mayJoinChurch(repos, "", "c1"), false);
++  });
++  it("can be switched back on", async () => {
++    process.env.ALLOW_SELF_JOIN = "true";
++    assert.equal(await mayJoinChurch(repos, "u1", "c2"), true);
++  });
++});
+diff --git a/src/modules/membership/helpers/selfJoin.ts b/src/modules/membership/helpers/selfJoin.ts
+new file mode 100644
+index 0000000..cbb349b
+--- /dev/null
++++ b/src/modules/membership/helpers/selfJoin.ts
+@@ -0,0 +1,7 @@
++import type { Repos } from "../repositories/index.js";
++
++/** CGMI: only people a branch has already added may enter it. ALLOW_SELF_JOIN=true restores the ChurchApps default. */
++export async function mayJoinChurch(repos: Pick<Repos, "userChurch">, userId: string, churchId: string): Promise<boolean> {
++  if (process.env.ALLOW_SELF_JOIN === "true") return true;
++  return !!userId && !!(await repos.userChurch.loadByUserId(userId, churchId));
++}
+diff --git a/src/shared/helpers/Environment.ts b/src/shared/helpers/Environment.ts
+index db78793..dd1cbe5 100644
+--- a/src/shared/helpers/Environment.ts
++++ b/src/shared/helpers/Environment.ts
+@@ -63,6 +63,8 @@ export class Environment extends EnvironmentBase {
+ 
+   // Membership API specific
+   static jwtExpiration: string;
++  // CGMI: tokens that carry permissions are short-lived, so removed access ends soon after.
++  static churchJwtExpiration: string;
+   static oauthAccessTokenSeconds: number;
+   static emailOnRegistration: boolean;
+   static supportEmail: string;
+@@ -256,6 +258,7 @@ export class Environment extends EnvironmentBase {
+ 
+     // Membership API specific
+     this.jwtExpiration = "2 days";
++    this.churchJwtExpiration = process.env.CHURCH_JWT_EXPIRATION || "1 hour";
+     const oauthTtl = parseInt(process.env.OAUTH_ACCESS_TOKEN_SECONDS || "", 10);
+     this.oauthAccessTokenSeconds = Number.isFinite(oauthTtl) && oauthTtl > 0 ? oauthTtl : 7 * 24 * 3600;
+     this.emailOnRegistration = process.env.EMAIL_ON_REGISTRATION === "true" || config.emailOnRegistration === true;
