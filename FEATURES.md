@@ -11,15 +11,17 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | Account, profile, home branch | 1 |
 | Family links | 1 |
 | Branch transfer | 2 |
-| Announcements and events feed | 2 |
-| Sermons: audio, notes, downloads, low-data mode | 2 |
+| Announcements and events feed | built 30/12/2026 |
+| Sermons: notes, links to audio and video | built 30/12/2026 |
+| Sermons: our own audio files, downloads, low-data mode | 2 |
 | Giving history, pledges, projects | 2 |
-| Prayer requests: private, pastors only, or public | 2 |
-| Branch finder | 2 |
+| Prayer requests: pastor only, leaders, team, or the whole branch | built 30/12/2026 |
+| Branch finder, for people who are signed in | built 30/12/2026 |
+| Event "I will come" button | built 30/12/2026 |
 | Event registration and tickets | 2 |
 | Groups, house fellowships, departments | 2 |
 | Requests: counselling, baptism, dedication, weddings, certificates | 2 |
-| Testimonies, moderated | 3 |
+| Testimonies, moderated | built 30/12/2026 |
 | Livestream and online attendance | 3 |
 | Bible, devotionals, reading plans (check translation licences) | 3 |
 | Classes and Bible school | 3 |
@@ -54,7 +56,7 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | Birthday and first-timer messages | 1 |
 | WhatsApp click-to-chat | 1 |
 | WhatsApp official API with approved templates | 2 |
-| Email and push notifications | 2 |
+| Email and push notifications | built 30/12/2026, practice mode |
 | Service reminders, wedding anniversaries | 2 |
 | Automatic fallback from WhatsApp to SMS | 3 |
 | Pre-recorded voice calls | 3 |
@@ -66,9 +68,9 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | Cash offerings and tithes, receipts, audit log | 2 |
 | Paystack online giving | 2 (test mode first) |
 | Payment links, bank transfer, USSD through the payment provider | 2 |
-| Expenses with approval | 2 |
+| Expenses with approval | built 30/12/2026 |
 | Remittances from branch to HQ: due, paid, outstanding | 2 |
-| Double-entry fund accounting, budgets | 3 |
+| Double-entry fund accounting, budgets | built 30/12/2026 |
 | Payroll, assets | 3 |
 | Multi-currency | 3 |
 

@@ -2836,10 +2836,10 @@ g)ck+e_{S(zkY^hO8)Moi0Q`4d_2$*Q%T^)(2Oe|9iU0rr
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
 old mode 100644
 new mode 100755
-index 7997eca..a404ec3
+index 7997eca..1f39fad
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,17 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,26 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -2854,10 +2854,19 @@ index 7997eca..a404ec3
 +const CgmiMessagesPage = React.lazy(() => import("./cgmi/MessagesPage").then((module) => ({ default: module.MessagesPage })));
 +const CgmiReportPage = React.lazy(() => import("./cgmi/ReportPage").then((module) => ({ default: module.ReportPage })));
 +const CgmiDashboardPage = React.lazy(() => import("./cgmi/DashboardPage").then((module) => ({ default: module.DashboardPage })));
++const CgmiFeedPage = React.lazy(() => import("./cgmi/FeedPage").then((module) => ({ default: module.FeedPage })));
++const CgmiSermonsPage = React.lazy(() => import("./cgmi/SermonsPage").then((module) => ({ default: module.SermonsPage })));
++const CgmiPrayerPage = React.lazy(() => import("./cgmi/CarePages").then((module) => ({ default: module.PrayerPage })));
++const CgmiTestimoniesPage = React.lazy(() => import("./cgmi/CarePages").then((module) => ({ default: module.TestimoniesPage })));
++const CgmiFinderPage = React.lazy(() => import("./cgmi/FinderPage").then((module) => ({ default: module.FinderPage })));
++const CgmiExpensesPage = React.lazy(() => import("./cgmi/ExpensesPage").then((module) => ({ default: module.ExpensesPage })));
++const CgmiAccountsPage = React.lazy(() => import("./cgmi/AccountsPage").then((module) => ({ default: module.AccountsPage })));
++const CgmiNoticesPage = React.lazy(() => import("./cgmi/NoticesPage").then((module) => ({ default: module.NoticesPage })));
++const CgmiTeamPage = React.lazy(() => import("./cgmi/TeamPage").then((module) => ({ default: module.TeamPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +117,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +126,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -2865,7 +2874,7 @@ index 7997eca..a404ec3
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -177,6 +187,15 @@ export const Authenticated: React.FC = () => {
+@@ -177,6 +196,24 @@ export const Authenticated: React.FC = () => {
    else {
      const routes = (
        <Routes>
@@ -2876,12 +2885,21 @@ index 7997eca..a404ec3
 +          <Route path="/cgmi/report" element={<CgmiReportPage />} />
 +          <Route path="/cgmi/all-branches" element={<CgmiDashboardPage />} />
 +          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
++          <Route path="/cgmi/feed" element={<CgmiFeedPage />} />
++          <Route path="/cgmi/sermons" element={<CgmiSermonsPage />} />
++          <Route path="/cgmi/prayer" element={<CgmiPrayerPage />} />
++          <Route path="/cgmi/testimonies" element={<CgmiTestimoniesPage />} />
++          <Route path="/cgmi/find-a-branch" element={<CgmiFinderPage />} />
++          <Route path="/cgmi/expenses" element={<CgmiExpensesPage />} />
++          <Route path="/cgmi/accounts" element={<CgmiAccountsPage />} />
++          <Route path="/cgmi/notices" element={<CgmiNoticesPage />} />
++          <Route path="/cgmi/team" element={<CgmiTeamPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
 +        </Route>
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
-@@ -233,7 +252,7 @@ export const Authenticated: React.FC = () => {
+@@ -233,7 +270,7 @@ export const Authenticated: React.FC = () => {
            <Route path="/site/*" element={<Site />} />
            <Route path="/mobile/*" element={<Mobile />} />
            <Route path="/dashboard" element={<DashboardPage />} />
@@ -2937,6 +2955,225 @@ index cbb7083..2222edb
 +    </Box>
    );
  };
+diff --git a/src/cgmi/AccountsPage.tsx b/src/cgmi/AccountsPage.tsx
+new file mode 100755
+index 0000000..96d1199
+--- /dev/null
++++ b/src/cgmi/AccountsPage.tsx
+@@ -0,0 +1,213 @@
++import React from "react";
++import { Alert, Box, Button, IconButton, Tab, Tabs, TextField, Typography } from "@mui/material";
++import AccountBalanceRounded from "@mui/icons-material/AccountBalanceRounded";
++import AccountBalanceWalletRounded from "@mui/icons-material/AccountBalanceWalletRounded";
++import ChevronLeftRounded from "@mui/icons-material/ChevronLeftRounded";
++import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
++import DownloadRounded from "@mui/icons-material/DownloadRounded";
++import EditRounded from "@mui/icons-material/EditRounded";
++import LockRounded from "@mui/icons-material/LockRounded";
++import MenuBookRounded from "@mui/icons-material/MenuBookRounded";
++import PublicRounded from "@mui/icons-material/PublicRounded";
++import SavingsRounded from "@mui/icons-material/SavingsRounded";
++import SouthWestRounded from "@mui/icons-material/SouthWestRounded";
++import NorthEastRounded from "@mui/icons-material/NorthEastRounded";
++import WarningAmberRounded from "@mui/icons-material/WarningAmberRounded";
++import { useQuery } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
++import { BranchPage } from "./BranchPage";
++import { cgmiFile, cgmiGet, cgmiPost } from "./cgmiApi";
++import { fromIso, todayText, toIso } from "./dates";
++import { FormDialog, problem, Said, useSameId, useWork } from "./forms";
++import { shortKobo, toKobo, typedKobo, type Money } from "./money";
++import { Amount, Line, useMoney, useMoneyRefresh } from "./MoneyBits";
++import { RecordCard } from "./RecordMoney";
++import { useMe } from "./Shell";
++import { text } from "./text";
++import { money as words } from "./textMoney";
++import { Card, color, Empty, Failed, Tile, Tiles, Waiting } from "./ui";
++
++const t = words.accounts;
++const thisYear = () => todayText().slice(6);
++const two = { display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" } };
++interface Props { branchId: string; money: Money; refresh: () => void }
++
++/** Millions of naira must fit on one line of a small phone. */
++const big = (n: number) => <Box component="span" sx={{ fontSize: { xs: 18, sm: 28 }, whiteSpace: "nowrap" }}>{shortKobo(n)}</Box>;
++
++const Today: React.FC<Props> = ({ branchId, money, refresh }) => {
++  const { busy, notice, setNotice, run } = useWork(), [day, setDay] = React.useState("");
++  const close = () => { const closedTo = toIso(day); if (!closedTo) { setNotice(problem(text.badDate)); return; } if (window.confirm(t.closeQuestion(day))) void run(async () => { await cgmiPost("/branches/" + branchId + "/book-closings", { closedTo }); setNotice({ severity: "success", message: t.closed(day) }); setDay(""); refresh(); }); };
++  const total = money.money.reduce((n, m) => n + m.amountKobo, 0);
++  return (
++    <>
++      <Tiles>
++        <Tile icon={AccountBalanceWalletRounded} label={t.inHand} value={big(total)} />
++        <Tile icon={SouthWestRounded} tone="#14663A" back="#DFF5E8" label={t.monthIn} value={big(money.month.incomeKobo)} />
++        <Tile icon={NorthEastRounded} tone="#A33A12" back="#FDE9E0" label={t.monthOut} value={big(money.month.expenseKobo)} />
++      </Tiles>
++      {money.waiting > 0 && <Alert severity="warning" sx={{ mb: 2 }} action={<Button color="inherit" component={Link} to={"/cgmi/expenses?branch=" + branchId}>{t.show}</Button>}>{t.waiting(money.waiting)}</Alert>}
++      <Box sx={two}>
++        <Box>{money.can.record && <RecordCard branchId={branchId} money={money} refresh={refresh} />}</Box>
++        <Box sx={{ order: { md: money.can.record ? 0 : -1 } }}>
++          <Card icon={AccountBalanceRounded} title={t.inHand}>{money.money.map((m) => <Line key={m.code} name={m.name} amount={m.amountKobo} />)}<Line name={t.total} amount={total} strong /></Card>
++          <Card icon={SavingsRounded} title={t.byFund}>{money.funds.map((f) => <Line key={f.id} name={f.name} amount={f.amountKobo} />)}</Card>
++          {(money.can.approve || money.closedTo) && (
++            <Card icon={LockRounded} title={t.close}>
++              {money.closedTo && <Typography sx={{ mb: 1 }}>{t.closed(fromIso(money.closedTo))}</Typography>}
++              {money.can.approve && <><Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.closeHelp}</Typography><TextField fullWidth margin="normal" label={text.date} value={day} onChange={(e) => setDay(e.target.value)} /><Button variant="outlined" disabled={busy} onClick={close}>{t.closeButton}</Button><Said notice={notice} /></>}
++            </Card>
++          )}
++        </Box>
++      </Box>
++    </>
++  );
++};
++
++/** Two dates and a button. Starts with this year so far. */
++const Period: React.FC<{ onShow: (from: string, to: string) => void }> = ({ onShow }) => {
++  const [from, setFrom] = React.useState("01/01/" + thisYear()), [to, setTo] = React.useState(todayText()), [bad, setBad] = React.useState(false);
++  const show = () => { const a = toIso(from), b = toIso(to); setBad(!a || !b || a > b); if (a && b && a <= b) onShow(a, b); };
++  return (
++    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); show(); }} sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 2, alignItems: "center" }}>
++      <TextField sx={{ flex: "1 1 130px", maxWidth: 220 }} label={t.fromDay} value={from} onChange={(e) => setFrom(e.target.value)} error={bad} /><TextField sx={{ flex: "1 1 130px", maxWidth: 220 }} label={t.toDay} value={to} onChange={(e) => setTo(e.target.value)} error={bad} />
++      <Button type="submit" size="large" variant="outlined">{t.show}</Button>
++    </Box>
++  );
++};
++const useSpan = () => { const [span, set] = React.useState(() => ({ from: thisYear() + "-01-01", to: toIso(todayText())! })); return { span, onShow: (from: string, to: string) => set({ from, to }) }; };
++
++interface Entry { id: string; number: number; heldOn: string; kind: string; fundName: string; description: string; postedBy: string; reversedBy: number | null; lines: { account: string; name: string; amountKobo: number }[] }
++const Entries: React.FC<Props> = ({ branchId, money, refresh }) => {
++  const { span, onShow } = useSpan(), query = "?from=" + span.from + "&to=" + span.to, base = "/branches/" + branchId, sameId = useSameId();
++  const { data, error, refetch } = useQuery<Entry[], Error>({ queryKey: ["cgmi-money", branchId, "entries", query], queryFn: () => cgmiGet(base + "/entries" + query), retry: false });
++  const [back, setBack] = React.useState<Entry | null>(null), [reason, setReason] = React.useState(""), { busy, notice, setNotice, run } = useWork(), file = useWork();
++  const download = () => void file.run(async () => {
++    const url = URL.createObjectURL(await cgmiFile(base + "/entries.csv" + query)), a = document.createElement("a");
++    a.href = url; a.download = "accounts-" + span.from + "-to-" + span.to + ".csv"; a.click(); window.setTimeout(() => URL.revokeObjectURL(url), 10000);
++  });
++  const reverse = () => { if (!back) return; if (!reason.trim()) { setNotice(problem(words.expenses.needReason)); return; } const id = sameId({ entry: back.id, reason }), entry = back.id; void run(async () => { await cgmiPost(base + "/entries/" + entry + "/reverse", { id, reason: reason.trim() }); setBack(null); setReason(""); refresh(); }); };
++  return (
++    <>
++      <Period onShow={onShow} />
++      {error && !data && <Failed error={error} retry={() => void refetch()} />}
++      {!data && !error && <Waiting />}
++      {data && (
++        <Card icon={MenuBookRounded} title={t.tabs.entries} action={data.length > 0 && <Button startIcon={<DownloadRounded />} disabled={file.busy} onClick={download}>{t.download}</Button>}>
++          <Said notice={file.notice} />
++          {data.length === 0 && <Empty icon={MenuBookRounded}>{t.noEntries}</Empty>}
++          {data.length === 100 && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.first100}</Typography>}
++          {data.map((e) => (
++            <Box component="article" key={e.id} sx={{ py: 1.75, "& + &": { borderTop: "1px solid " + color.line } }}>
++              <Typography component="h3" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{e.number}. {e.description}</Typography>
++              <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{fromIso(e.heldOn)} · {t.kinds[e.kind]} · {words.fund}: {e.fundName} · {t.postedBy(e.postedBy)}</Typography>
++              <Box component="table" sx={{ width: 1, mt: 0.75, fontSize: 14, borderCollapse: "collapse", "& td, & th": { py: 0.25, fontWeight: 400, textAlign: "left" }, "& td": { textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", width: "27%" } }}>
++                <Box component="thead" sx={{ position: "absolute", width: "1px", height: "1px", overflow: "hidden", clipPath: "inset(50%)" }}><tr><th>{t.account}</th><th>{t.debit}</th><th>{t.credit}</th></tr></Box>
++                <tbody>{e.lines.map((l, i) => <tr key={i}><Box component="th" scope="row" sx={{ pl: l.amountKobo < 0 ? "16px !important" : 0 }}>{l.name}</Box><td>{l.amountKobo > 0 ? shortKobo(l.amountKobo) : ""}</td><td>{l.amountKobo < 0 ? shortKobo(-l.amountKobo) : ""}</td></tr>)}</tbody>
++              </Box>
++              {e.reversedBy ? <Typography sx={{ fontSize: 13, mt: 0.5 }}><i>{t.reversedBy(e.reversedBy)}</i></Typography> : money.can.approve && e.kind !== "REVERSAL" && <Button size="small" color="error" sx={{ mt: 0.5, px: 0 }} onClick={() => { setNotice(null); setBack(e); }}>{t.takeBack}</Button>}
++            </Box>
++          ))}
++        </Card>
++      )}
++      {back && <FormDialog title={t.takeBackTitle(back.number)} busy={busy} notice={notice} action={t.takeBack} danger onClose={() => setBack(null)} onSave={reverse}><Typography>{t.takeBackHelp}</Typography><TextField fullWidth margin="normal" label={words.expenses.reason} value={reason} onChange={(e) => setReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 200 } }} /></FormDialog>}
++    </>
++  );
++};
++
++interface Sum { code: string; name: string; amountKobo: number }
++interface Statement { income: Sum[]; expense: Sum[]; incomeKobo: number; expenseKobo: number; surplusKobo: number; assets: Sum[]; liabilities: Sum[]; opening: Sum[]; assetsKobo: number; keptKobo: number; balanced: boolean; to: string; trial: { code: string; name: string; debitKobo: number; creditKobo: number }[] }
++const Statements: React.FC<Props> = ({ branchId }) => {
++  const { span, onShow } = useSpan(), query = "?from=" + span.from + "&to=" + span.to;
++  const { data: s, error, refetch } = useQuery<Statement, Error>({ queryKey: ["cgmi-money", branchId, "statements", query], queryFn: () => cgmiGet("/branches/" + branchId + "/statements" + query), retry: false });
++  const list = (rows: Sum[]) => rows.map((r) => <Line key={r.code} name={r.name} amount={r.amountKobo} />), head = (title: string) => <Typography sx={{ fontWeight: 700, mt: 1.5, color: color.brandDark }}>{title}</Typography>;
++  return (
++    <>
++      <Period onShow={onShow} />
++      {error && !s && <Failed error={error} retry={() => void refetch()} />}
++      {!s && !error && <Waiting />}
++      {s && (
++        <Box sx={two}>
++          <Card icon={SouthWestRounded} title={t.inOut}>{head(t.income)}{list(s.income)}<Line name={t.incomeTotal} amount={s.incomeKobo} strong />{head(words.expenses.open)}{list(s.expense)}<Line name={t.expenseTotal} amount={s.expenseKobo} strong /><Line name={s.surplusKobo < 0 ? t.deficit : t.surplus} amount={Math.abs(s.surplusKobo)} strong /></Card>
++          <Box>
++            <Card icon={AccountBalanceRounded} title={t.position(fromIso(s.to))}>
++              {head(t.assets)}{list(s.assets)}<Line name={t.total} amount={s.assetsKobo} strong />
++              {s.liabilities.length > 0 && <>{head(t.liabilities)}{list(s.liabilities)}</>}{head(t.source)}{list(s.opening)}<Line name={t.kept} amount={s.keptKobo} />
++              <Alert severity={s.balanced ? "success" : "error"} sx={{ mt: 2 }}>{s.balanced ? t.balanced : t.notBalanced}</Alert>
++            </Card>
++            <Card icon={MenuBookRounded} title={t.trial}>
++              <Box component="table" sx={{ width: 1, fontSize: 14, borderCollapse: "collapse", "& td, & thead th:not(:first-of-type)": { textAlign: "right", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums", pl: 1 }, "& th": { textAlign: "left", fontWeight: 500 }, "& tr > *": { py: 0.75, borderBottom: "1px solid " + color.line } }}>
++                <thead><tr><th>{t.account}</th><th>{t.debit}</th><th>{t.credit}</th></tr></thead><tbody>{s.trial.map((r) => <tr key={r.code}><th scope="row">{r.name}</th><td>{r.debitKobo ? shortKobo(r.debitKobo) : ""}</td><td>{r.creditKobo ? shortKobo(r.creditKobo) : ""}</td></tr>)}</tbody>
++              </Box>
++            </Card>
++          </Box>
++        </Box>
++      )}
++    </>
++  );
++};
++
++interface BudgetRow { code: string; name: string; kind: "INCOME" | "EXPENSE"; budgetKobo: number | null; actualKobo: number }
++const Budget: React.FC<Props> = ({ branchId, money, refresh }) => {
++  const [year, setYear] = React.useState(Number(thisYear())), base = "/branches/" + branchId + "/budget";
++  const { data, error, refetch } = useQuery<{ rows: BudgetRow[] }, Error>({ queryKey: ["cgmi-money", branchId, "budget", year], queryFn: () => cgmiGet(base + "?year=" + year), retry: false });
++  const [editing, setEditing] = React.useState<BudgetRow | null>(null), [typed, setTyped] = React.useState(""), { busy, notice, setNotice, run } = useWork();
++  const save = () => { const amountKobo = toKobo(typed), row = editing; if (amountKobo === null || !row) { setNotice(problem(words.badAmount)); return; } void run(async () => { await cgmiPost(base, { year, account: row.code, amountKobo, was: row.budgetKobo }); setEditing(null); refresh(); }); };
++  const row = (r: BudgetRow) => {
++    const plan = r.budgetKobo ?? 0, percent = plan ? Math.round((r.actualKobo / plan) * 100) : 0, over = r.kind === "EXPENSE" && r.budgetKobo !== null && r.actualKobo > plan;
++    return (
++      <Box key={r.code} sx={{ display: "flex", alignItems: "center", gap: 1, py: 1.25, "& + &": { borderTop: "1px solid " + color.line } }}>
++        <Box sx={{ flex: 1, minWidth: 0 }}>
++          <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}><Typography sx={{ fontWeight: 600 }}>{r.name}</Typography><Typography sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>{shortKobo(r.actualKobo)}</Typography></Box>
++          {r.budgetKobo !== null && plan > 0 && <Box aria-hidden sx={{ height: 8, my: 0.75, borderRadius: 1, bgcolor: color.track, overflow: "hidden" }}><Box sx={{ width: Math.max(0, Math.min(100, percent)) + "%", height: 1, bgcolor: over ? "#B3401A" : color.bar }} /></Box>}
++          <Typography sx={{ fontSize: 13, color: "text.secondary", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 0.5 }}>{r.budgetKobo === null ? t.noBudget : t.budget + ": " + shortKobo(plan) + (plan ? " · " + (r.kind === "INCOME" ? t.reached(percent) : t.used(percent)) : "")}{over && <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, color: "#9A3412", fontWeight: 700 }}><WarningAmberRounded sx={{ fontSize: 16 }} />{t.over}</Box>}</Typography>
++        </Box>
++        {money.can.budget && <IconButton aria-label={t.setBudget(r.name)} sx={{ width: 44, height: 44 }} onClick={() => { setNotice(null); setTyped(r.budgetKobo === null ? "" : typedKobo(r.budgetKobo)); setEditing(r); }}><EditRounded fontSize="small" /></IconButton>}
++      </Box>
++    );
++  };
++  const rows = data?.rows || [];
++  return (
++    <>
++      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5 }}><IconButton aria-label={t.earlier} onClick={() => setYear(year - 1)}><ChevronLeftRounded /></IconButton><Typography sx={{ fontWeight: 700, fontSize: 20 }}>{year}</Typography><IconButton aria-label={t.later} onClick={() => setYear(year + 1)}><ChevronRightRounded /></IconButton></Box>
++      {error && !data && <Failed error={error} retry={() => void refetch()} />}
++      {!data && !error && <Waiting />}
++      {data && <Box sx={two}><Card icon={SouthWestRounded} title={t.income}>{rows.filter((r) => r.kind === "INCOME").map(row)}</Card><Card icon={NorthEastRounded} title={words.expenses.open}>{rows.filter((r) => r.kind === "EXPENSE").map(row)}</Card></Box>}
++      {editing && <FormDialog title={t.setBudget(editing.name) + ", " + year} busy={busy} notice={notice} action={text.save} onClose={() => setEditing(null)} onSave={save}><Amount label={t.yearAmount} value={typed} onChange={setTyped} /></FormDialog>}
++    </>
++  );
++};
++
++/** For HQ and overseers. */
++const AllBranches: React.FC = () => {
++  const { data } = useQuery<{ total: Row; branches: (Row & { id: string; name: string })[] }, Error>({ queryKey: ["cgmi-money", "all"], queryFn: () => cgmiGet("/reports/money"), retry: false });
++  if (!data) return null;
++  const cells = (r: Row) => <><td>{shortKobo(r.incomeKobo)}</td><td>{shortKobo(r.expenseKobo)}</td><td>{shortKobo(r.moneyKobo)}</td></>;
++  return (
++    <Card icon={PublicRounded} title={t.allBranches}>
++      <Box sx={{ overflowX: "auto" }} tabIndex={0} role="region" aria-label={t.allBranches}>
++        <Box component="table" sx={{ width: 1, fontSize: 14, borderCollapse: "collapse", "& th": { textAlign: "left" }, "& td, & thead th:not(:first-of-type)": { textAlign: "right", whiteSpace: "nowrap", pl: 1.5 }, "& tr > *": { py: 1, borderBottom: "1px solid " + color.line } }}>
++          <thead><tr><th>{t.branch}</th><th>{t.income}</th><th>{words.expenses.open}</th><th>{t.have}</th></tr></thead>
++          <tbody>{data.branches.map((b) => <tr key={b.id}><Box component="th" scope="row" sx={{ fontWeight: 500 }}>{b.name}</Box>{cells(b)}</tr>)}<Box component="tr" sx={{ fontWeight: 700 }}><th scope="row">{t.total}</th>{cells(data.total)}</Box></tbody>
++        </Box>
++      </Box>
++    </Card>
++  );
++};
++interface Row { incomeKobo: number; expenseKobo: number; moneyKobo: number }
++
++const TABS = { today: Today, entries: Entries, statements: Statements, budget: Budget };
++const Books: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const [tab, setTab] = React.useState<keyof typeof TABS>("today"), refresh = useMoneyRefresh(branchId), { data, error, refetch } = useMoney(branchId), Part = TABS[tab];
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  return (
++    <>
++      <Tabs value={tab} onChange={(_e, next) => setTab(next)} variant="scrollable" allowScrollButtonsMobile sx={{ mb: 2, borderBottom: "1px solid " + color.line }}>{(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => <Tab key={k} value={k} label={t.tabs[k]} sx={{ fontWeight: 600, minWidth: 0, px: { xs: 1.5, sm: 2.5 } }} />)}</Tabs>
++      <Part branchId={branchId} money={data} refresh={refresh} />
++    </>
++  );
++};
++export const AccountsPage: React.FC = () => {
++  const me = useMe();
++  return <BranchPage title={t.open}>{(id) => <>{me.data?.can.includes("readDashboard") && <AllBranches />}<Books branchId={id} /></>}</BranchPage>;
++};
 diff --git a/src/cgmi/BranchPage.tsx b/src/cgmi/BranchPage.tsx
 new file mode 100755
 index 0000000..30d8c1d
@@ -3008,16 +3245,153 @@ index 0000000..4bb6138
 +    </Box>
 +  </Box>
 +);
+diff --git a/src/cgmi/CarePages.tsx b/src/cgmi/CarePages.tsx
+new file mode 100755
+index 0000000..0bbf890
+--- /dev/null
++++ b/src/cgmi/CarePages.tsx
+@@ -0,0 +1,130 @@
++import React from "react";
++import { Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, TextField, Typography } from "@mui/material";
++import CheckRounded from "@mui/icons-material/CheckRounded";
++import CelebrationRounded from "@mui/icons-material/CelebrationRounded";
++import HourglassTopRounded from "@mui/icons-material/HourglassTopRounded";
++import SendRounded from "@mui/icons-material/SendRounded";
++import VolunteerActivismRounded from "@mui/icons-material/VolunteerActivismRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { fromIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { problem, Said, useEntry, useWork } from "./forms";
++import { Words } from "./Publish";
++import { text } from "./text";
++import { life } from "./textLife";
++import { Card, color, Empty, Failed, PersonAvatar, Waiting } from "./ui";
++import { UnsentList } from "./UnsentList";
++
++const p = life.prayer, s = life.testimonies;
++const two = { display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 2fr) minmax(0, 3fr)" } };
++const item = { display: "flex", gap: 1.5, py: 2, "& + &": { borderTop: "1px solid " + color.line } };
++
++interface Prayer { id: string; body: string; circle: string; answered: boolean; createdAt: string; from: string; mine: boolean; praying: number; iPrayed: boolean }
++
++const PrayerRow: React.FC<{ item: Prayer; onChanged: () => void }> = ({ item: r, onChanged }) => {
++  const { busy, notice, run } = useWork(), act = (path: string, body?: object) => void run(async () => { await cgmiPost("/prayers/" + r.id + path, body); onChanged(); });
++  return (
++    <Box component="article" sx={item}>
++      <PersonAvatar name={r.mine ? p.you : r.from} />
++      <Box sx={{ flex: 1, minWidth: 0 }}>
++        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}><Typography component="h3" sx={{ fontWeight: 700 }}>{r.mine ? p.you : r.from}</Typography>{r.answered && <Chip size="small" color="success" icon={<CheckRounded />} label={p.answered} />}</Box>
++        <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 0.5 }}>{fromIso(r.createdAt.slice(0, 10))} · {p.circles[r.circle]}</Typography>
++        <Words>{r.body}</Words>
++        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 1 }}>
++          {!r.mine && <Button variant={r.iPrayed ? "text" : "outlined"} disabled={busy || r.iPrayed} startIcon={r.iPrayed ? <CheckRounded /> : <VolunteerActivismRounded />} onClick={() => act("/prayed")}>{r.iPrayed ? p.didPray : p.prayed}</Button>}
++          {r.mine && !r.answered && <Button variant="outlined" disabled={busy} onClick={() => act("/answered", { answered: true })}>{p.markAnswered}</Button>}
++          {r.mine && <Button color="error" disabled={busy} onClick={() => window.confirm(p.withdrawQuestion) && act("/withdraw")}>{p.withdraw}</Button>}
++          {r.praying > 0 && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{p.count(r.praying)}</Typography>}
++        </Box>
++        <Said notice={notice} />
++      </Box>
++    </Box>
++  );
++};
++
++const Prayers: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/prayers", queryClient = useQueryClient(), refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-prayers", branchId] });
++  const { data, error, refetch } = useQuery<Prayer[], Error>({ queryKey: ["cgmi-prayers", branchId], queryFn: () => cgmiGet(base), retry: false });
++  const draft = useDraft("prayer", branchId, () => ({ body: "", circle: "PASTOR" }), (v) => !!v.body), entry = useEntry("prayer", branchId, refresh);
++  const send = () => { const { body, circle } = draft.value; if (!body.trim()) { entry.setNotice(problem(p.need)); return; } void entry.submit(base, p.ask, { body: body.trim(), circle }, { clear: () => draft.clear(), message: p.sent }); };
++  if (error && !data) return <Failed error={error} retry={() => void refetch()} />;
++  return (
++    <>
++      <UnsentList items={entry.unsent.items} onSend={() => void entry.unsent.send(true)} />
++      <Box sx={two}>
++        <Card icon={VolunteerActivismRounded} title={p.ask}>
++          <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
++            <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++            <TextField fullWidth multiline minRows={4} label={p.body} value={draft.value.body} onChange={(e) => draft.change({ body: e.target.value })} slotProps={{ htmlInput: { maxLength: 2000 } }} />
++            <TextField select fullWidth margin="normal" label={p.who} helperText={p.whoHelp} value={draft.value.circle} onChange={(e) => draft.change({ circle: e.target.value })}>{Object.entries(p.circles).map(([k, label]) => <MenuItem key={k} value={k}>{label}</MenuItem>)}</TextField>
++            <Button type="submit" fullWidth size="large" variant="contained" startIcon={<SendRounded />} disabled={entry.busy} sx={{ mt: 1 }}>{entry.busy ? text.saving : p.send}</Button>
++            <Said notice={entry.notice} />
++          </Box>
++        </Card>
++        {data ? <Card title={p.list}>{data.length ? data.map((r) => <PrayerRow key={r.id} item={r} onChanged={refresh} />) : <Empty icon={VolunteerActivismRounded}>{p.none}</Empty>}</Card> : <Waiting />}
++      </Box>
++    </>
++  );
++};
++export const PrayerPage: React.FC = () => <BranchPage title={p.open}>{(id) => <Prayers branchId={id} />}</BranchPage>;
++
++interface Testimony { id: string; title: string; body: string; status: string; showName: boolean; createdAt: string; mine: boolean; from: string | null }
++
++const TestimonyRow: React.FC<{ item: Testimony; branchId: string; canApprove: boolean; onChanged: () => void }> = ({ item: r, branchId, canApprove, onChanged }) => {
++  const { busy, notice, run } = useWork(), post = (path: string, body?: object) => void run(async () => { await cgmiPost(path, body); onChanged(); });
++  const decide = (publish: boolean) => post("/branches/" + branchId + "/testimonies/" + r.id + "/decide", { publish }), waiting = r.status === "WAITING", name = r.from || s.someone;
++  return (
++    <Box component="article" sx={item}>
++      <PersonAvatar name={name} />
++      <Box sx={{ flex: 1, minWidth: 0 }}>
++        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1 }}><Typography component="h3" sx={{ fontWeight: 700, fontSize: 17, overflowWrap: "anywhere" }}>{r.title}</Typography>{(r.mine || waiting) && <Chip size="small" icon={waiting ? <HourglassTopRounded /> : undefined} label={s.states[r.status]} />}</Box>
++        <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 0.5 }}>{name}{canApprove && !r.showName && r.from ? " (" + s.hiddenName + ")" : ""} · {fromIso(r.createdAt.slice(0, 10))}</Typography>
++        <Words>{r.body}</Words>
++        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
++          {canApprove && waiting && <><Button variant="contained" disabled={busy} onClick={() => decide(true)}>{s.show}</Button><Button color="error" disabled={busy} onClick={() => decide(false)}>{s.decline}</Button></>}
++          {canApprove && r.status === "PUBLISHED" && <Button size="small" color="error" disabled={busy} onClick={() => decide(false)}>{s.takeDown}</Button>}
++          {r.mine && <Button size="small" color="error" disabled={busy} onClick={() => window.confirm(s.withdrawQuestion) && post("/testimonies/" + r.id + "/withdraw")}>{s.withdraw}</Button>}
++        </Box>
++        <Said notice={notice} />
++      </Box>
++    </Box>
++  );
++};
++
++const Testimonies: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/testimonies", queryClient = useQueryClient(), refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-testimonies", branchId] });
++  const { data, error, refetch } = useQuery<{ canApprove: boolean; wording: string; items: Testimony[] }, Error>({ queryKey: ["cgmi-testimonies", branchId], queryFn: () => cgmiGet(base), retry: false });
++  const draft = useDraft("testimony", branchId, () => ({ title: "", body: "", showName: false, agree: false }), (v) => !!(v.title || v.body)), entry = useEntry("testimony", branchId, refresh), v = draft.value;
++  const send = () => {
++    if (!v.title.trim() || !v.body.trim()) { entry.setNotice(problem(s.needAll)); return; }
++    if (!v.agree) { entry.setNotice(problem(s.needAgree)); return; }
++    void entry.submit(base, s.share, { title: v.title.trim(), body: v.body.trim(), showName: v.showName, agree: true }, { clear: () => draft.clear(), message: s.sent });
++  };
++  if (error && !data) return <Failed error={error} retry={() => void refetch()} />;
++  const items = data?.items || [], canApprove = !!data?.canApprove, waiting = canApprove ? items.filter((i) => i.status === "WAITING") : [], rest = items.filter((i) => !waiting.includes(i));
++  const rows = (list: Testimony[]) => list.map((r) => <TestimonyRow key={r.id} item={r} branchId={branchId} canApprove={canApprove} onChanged={refresh} />);
++  return (
++    <>
++      <UnsentList items={entry.unsent.items} onSend={() => void entry.unsent.send(true)} />
++      {waiting.length > 0 && <Card icon={HourglassTopRounded} title={s.waiting}>{rows(waiting)}</Card>}
++      <Box sx={two}>
++        <Card icon={CelebrationRounded} title={s.share}>
++          <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
++            <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++            <TextField fullWidth label={s.title} value={v.title} onChange={(e) => draft.change({ title: e.target.value })} slotProps={{ htmlInput: { maxLength: 120 } }} />
++            <TextField fullWidth multiline minRows={4} margin="normal" label={s.body} value={v.body} onChange={(e) => draft.change({ body: e.target.value })} slotProps={{ htmlInput: { maxLength: 4000 } }} />
++            <FormControlLabel control={<Checkbox checked={v.showName} onChange={(e) => draft.change({ showName: e.target.checked })} />} label={s.showName} />
++            <FormControlLabel sx={{ alignItems: "flex-start", mb: 1 }} control={<Checkbox checked={v.agree} onChange={(e) => draft.change({ agree: e.target.checked })} sx={{ pt: 0.5 }} />} label={<Typography variant="body2">{(data?.wording || "").replace(/^DRAFT-\d+: /, "")} <i>({text.members.draft})</i></Typography>} />
++            <Button type="submit" fullWidth size="large" variant="contained" startIcon={<SendRounded />} disabled={entry.busy || !data}>{entry.busy ? text.saving : s.send}</Button>
++            <Said notice={entry.notice} />
++          </Box>
++        </Card>
++        {data ? <Card title={s.list}>{rest.length ? rows(rest) : <Empty icon={CelebrationRounded}>{s.none}</Empty>}</Card> : <Waiting />}
++      </Box>
++    </>
++  );
++};
++export const TestimoniesPage: React.FC = () => <BranchPage title={s.open}>{(id) => <Testimonies branchId={id} />}</BranchPage>;
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100755
-index 0000000..0750124
+index 0000000..037a715
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,167 @@
 +import React from "react";
 +import { Alert, Box, Button, ButtonBase, Chip, Typography } from "@mui/material";
 +import AccountTreeRounded from "@mui/icons-material/AccountTreeRounded";
 +import BarChartRounded from "@mui/icons-material/BarChartRounded";
++import CampaignRounded from "@mui/icons-material/CampaignRounded";
 +import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
 +import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
 +import ChurchRounded from "@mui/icons-material/ChurchRounded";
@@ -3031,8 +3405,10 @@ index 0000000..0750124
 +import { Logo } from "./Brand";
 +import { cgmiGet, type Unit } from "./cgmiApi";
 +import { fromIso } from "./dates";
-+import { PAGES, useMe } from "./Shell";
++import { DateBlock, useFeed, when } from "./FeedPage";
++import { groupsFor, useMe } from "./Shell";
 +import { text } from "./text";
++import { life } from "./textLife";
 +import { Card, Change, color, Failed, IconBadge, RankBar, Tile, Tiles, TrendBars, Waiting, type Stage } from "./ui";
 +
 +const t = text.ui;
@@ -3054,16 +3430,32 @@ index 0000000..0750124
 +  );
 +};
 +
-+const Actions: React.FC<{ can: string[] }> = ({ can }) => (
-+  <Box sx={{ display: "grid", gap: 1.5, mb: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" } }}>
-+    {PAGES.filter((p) => can.includes(p.can)).map((p) => (
++const Actions: React.FC<{ can: string[] }> = ({ can }) => groupsFor(can).map((g) => (
++  <React.Fragment key={g.id}><Typography component="h3" sx={{ fontWeight: 700, color: "text.secondary", fontSize: 14, mb: 1 }}>{g.title}</Typography><Box sx={{ display: "grid", gap: 1.5, mb: 2, gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3, 1fr)" } }}>
++    {g.pages.map((p) => (
 +      <ButtonBase key={p.to} component={Link} to={p.to} sx={{ display: "flex", flexDirection: { xs: "column", md: "row" }, alignItems: { xs: "flex-start", md: "center" }, justifyContent: "flex-start", gap: 1.5, p: 2, textAlign: "left", bgcolor: "#fff", borderRadius: 4, border: "1px solid " + color.line, boxShadow: "0 2px 10px rgba(7,64,42,.05)", transition: "transform .12s, box-shadow .12s", "&:hover": { transform: "translateY(-2px)", boxShadow: "0 8px 22px rgba(7,64,42,.13)" } }}>
 +        <IconBadge icon={p.icon} tone={p.tone} back={p.back} />
 +        <Box><Typography sx={{ fontWeight: 700, lineHeight: 1.25 }}>{p.label}</Typography><Typography sx={{ color: "text.secondary", fontSize: 13, mt: 0.25 }}>{p.hint}</Typography></Box>
 +      </ButtonBase>
 +    ))}
-+  </Box>
-+);
++  </Box></React.Fragment>
++));
++
++/** The next events and the newest announcement, for everyone. */
++const WhatsOn: React.FC = () => {
++  const { data } = useFeed(), events = (data?.events || []).slice(0, 2), news = (data?.announcements || []).slice(0, 1);
++  if (!events.length && !news.length) return null;
++  return (
++    <Card icon={CampaignRounded} title={life.feed.open} action={<Button component={Link} to="/cgmi/feed">{t.seeAll}</Button>}>
++      {[...events, ...news].map((p) => (
++        <Box key={p.id} sx={{ display: "flex", alignItems: "center", gap: 2, py: 1.25, "& + &": { borderTop: "1px solid " + color.line } }}>
++          {p.startsAt ? <DateBlock at={p.startsAt} /> : <Box sx={{ width: 58, display: "grid", placeItems: "center", flex: "none" }}><IconBadge icon={CampaignRounded} /></Box>}
++          <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{p.title}</Typography><Typography sx={{ color: "text.secondary", fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" }}>{p.startsAt ? when(p) : p.body}</Typography></Box>
++        </Box>
++      ))}
++    </Card>
++  );
++};
 +
 +/** The latest Sundays, all services of a day added together. */
 +const sundays = (items: Count[]) => {
@@ -3141,6 +3533,7 @@ index 0000000..0750124
 +      <Hero place={many ? me.data.roles[0]?.unitName : branch?.name} />
 +      {data.length === 0 && <Alert severity="info" sx={{ mb: 2 }}>{text.empty}</Alert>}
 +      {many ? <HqHome /> : branch && <BranchHome branchId={branch.id} can={me.data.can} />}
++      <WhatsOn />
 +      <Typography variant="h5" component="h2" sx={{ mt: 3, mb: 1.5 }}>{t.what}</Typography>
 +      <Actions can={me.data.can} />
 +      {data.length > 1 && (
@@ -3233,6 +3626,354 @@ index 0000000..73d3848
 +import { text } from "./text";
 +
 +export const DraftNotice: React.FC<{ show: boolean; onClear: () => void }> = ({ show, onClear }) => (show ? <Alert severity="info" sx={{ mb: 2 }} data-testid="cgmi-draft" action={<Button size="large" onClick={onClear}>{text.draft.clear}</Button>}>{text.draft.kept}</Alert> : null);
+diff --git a/src/cgmi/ExpensesPage.tsx b/src/cgmi/ExpensesPage.tsx
+new file mode 100755
+index 0000000..f5a0d6c
+--- /dev/null
++++ b/src/cgmi/ExpensesPage.tsx
+@@ -0,0 +1,96 @@
++import React from "react";
++import { Box, Button, Chip, TextField, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import CheckRounded from "@mui/icons-material/CheckRounded";
++import CloseRounded from "@mui/icons-material/CloseRounded";
++import HistoryRounded from "@mui/icons-material/HistoryRounded";
++import HourglassTopRounded from "@mui/icons-material/HourglassTopRounded";
++import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
++import { useQuery } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { fromIso, todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { FormDialog, problem, Said, useEntry, useWork } from "./forms";
++import { kobo, toKobo, type Money } from "./money";
++import { Amount, Pick, useMoney, useMoneyRefresh } from "./MoneyBits";
++import { text } from "./text";
++import { life } from "./textLife";
++import { money as words } from "./textMoney";
++import { Card, color, Empty, Failed, Waiting } from "./ui";
++import { UnsentList } from "./UnsentList";
++
++const t = words.expenses;
++interface Expense { id: string; spentOn: string; accountName: string; paidFromName: string; fundName: string; amountKobo: number; payee: string; description: string; receiptNo: string | null; status: string; reason: string | null; requestedBy: string; mine: boolean; decidedBy: string | null; reversed: boolean }
++
++const Ask: React.FC<{ branchId: string; money: Money; refresh: () => void }> = ({ branchId, money, refresh }) => {
++  const draft = useDraft("expense", branchId, () => ({ date: todayText(), amount: "", account: "5900", paidFrom: "1000", fund: "GENERAL", payee: "", description: "", receipt: "" }), (v) => !!(v.amount || v.payee || v.description)), v = draft.value;
++  const entry = useEntry("expense", branchId, refresh);
++  const send = () => {
++    const spentOn = toIso(v.date), amountKobo = toKobo(v.amount), wrong = !amountKobo ? words.badAmount : !spentOn ? text.badDate : !v.payee.trim() || !v.description.trim() ? t.need : "";
++    if (wrong) { entry.setNotice(problem(wrong)); return; }
++    void entry.submit("/branches/" + branchId + "/expenses", `${v.date} · ${v.payee.trim()} · ${kobo(amountKobo!)}`, { spentOn, amountKobo, account: v.account, paidFrom: v.paidFrom, fund: v.fund, payee: v.payee.trim(), description: v.description.trim(), receiptNo: v.receipt.trim() || null }, { clear: () => draft.clear(), message: t.sent });
++  };
++  const field = (key: "date" | "payee" | "description" | "receipt", label: string, max = 120) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} slotProps={{ htmlInput: { maxLength: max } }} />;
++  return (
++    <>
++      <UnsentList items={entry.unsent.items} onSend={() => void entry.unsent.send(true)} />
++      <Card icon={AddRounded} title={t.add}>
++        <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.help}</Typography>
++        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
++          <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++          <Amount value={v.amount} onChange={(amount) => draft.change({ amount })} />
++          {field("payee", t.payee)}{field("description", words.description, 300)}
++          <Pick label={t.account} value={v.account} onChange={(account) => draft.change({ account })} options={money.accounts.filter((a) => !a.isMoney && ["EXPENSE", "ASSET", "LIABILITY"].includes(a.kind)).sort((a, b) => Number(a.kind !== "EXPENSE") - Number(b.kind !== "EXPENSE")).map((a) => ({ id: a.code, name: a.name }))} />
++          <Pick label={t.paidFrom} value={v.paidFrom} onChange={(paidFrom) => draft.change({ paidFrom })} options={money.money.map((a) => ({ id: a.code, name: a.name }))} />
++          <Pick label={words.fund} value={v.fund} onChange={(fund) => draft.change({ fund })} options={money.funds} help={words.fundHelp} />
++          {field("date", t.spentOn)}{field("receipt", life.optional(t.receipt), 60)}
++          <Button type="submit" fullWidth size="large" variant="contained" disabled={entry.busy} sx={{ mt: 1 }}>{entry.busy ? text.saving : t.send}</Button>
++          <Said notice={entry.notice} />
++        </Box>
++      </Card>
++    </>
++  );
++};
++
++const Row: React.FC<{ base: string; x: Expense; canApprove: boolean; refresh: () => void }> = ({ base, x, canApprove, refresh }) => {
++  const { busy, notice, setNotice, run } = useWork(), [declining, setDeclining] = React.useState(false), [reason, setReason] = React.useState("");
++  const decide = (body: object) => void run(async () => { await cgmiPost(base + "/" + x.id + "/decide", body); setDeclining(false); refresh(); });
++  const good = x.status === "APPROVED" && !x.reversed;
++  return (
++    <Box component="article" sx={{ py: 2, "& + &": { borderTop: "1px solid " + color.line } }}>
++      <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1.5 }}><Typography component="h3" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{x.payee}</Typography><Typography sx={{ fontWeight: 700, whiteSpace: "nowrap" }}>{kobo(x.amountKobo)}</Typography></Box>
++      <Typography sx={{ overflowWrap: "anywhere" }}>{x.description}</Typography>
++      <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{fromIso(x.spentOn)} · {x.accountName} · {x.paidFromName} · {words.fund}: {x.fundName}{x.receiptNo ? " · " + t.receipt + " " + x.receiptNo : ""}</Typography>
++      <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{t.askedBy(x.requestedBy)}</Typography>
++      {x.status !== "WAITING" && <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, mt: 0.75, fontSize: 13 }}><Chip size="small" icon={good ? <CheckRounded /> : <CloseRounded />} label={x.reversed ? t.reversed : t.states[x.status]} color={good ? "success" : "default"} />{x.decidedBy && t.decidedBy(x.decidedBy)}{x.reason && ": " + x.reason}</Box>}
++      {x.status === "WAITING" && canApprove && (x.mine ? <Typography sx={{ fontSize: 14, mt: 1 }}><i>{t.own}</i></Typography> : (
++        <Box sx={{ display: "flex", gap: 1, mt: 1.25 }}>
++          <Button variant="contained" startIcon={<CheckRounded />} disabled={busy} onClick={() => window.confirm(t.approveQuestion(kobo(x.amountKobo), x.payee)) && decide({ approve: true })}>{t.approve}</Button>
++          <Button color="error" variant="outlined" disabled={busy} onClick={() => setDeclining(true)}>{t.decline}</Button>
++        </Box>
++      ))}
++      {!declining && <Said notice={notice} />}
++      {declining && <FormDialog title={t.decline + ": " + x.payee} busy={busy} notice={notice} action={t.decline} danger onClose={() => setDeclining(false)} onSave={() => (reason.trim() ? decide({ approve: false, reason: reason.trim() }) : setNotice(problem(t.needReason)))}><TextField autoFocus fullWidth margin="normal" label={t.reason} value={reason} onChange={(e) => setReason(e.target.value)} slotProps={{ htmlInput: { maxLength: 300 } }} /></FormDialog>}
++    </Box>
++  );
++};
++
++const Expenses: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/expenses", refresh = useMoneyRefresh(branchId), money = useMoney(branchId);
++  const { data, error, refetch } = useQuery<Expense[], Error>({ queryKey: ["cgmi-money", branchId, "expenses"], queryFn: () => cgmiGet(base), retry: false });
++  if (!data || !money.data) return error || money.error ? <Failed error={(error || money.error)!} retry={() => { void refetch(); void money.refetch(); }} /> : <Waiting />;
++  const waiting = data.filter((x) => x.status === "WAITING"), rest = data.filter((x) => x.status !== "WAITING"), can = money.data.can;
++  const rows = (list: Expense[]) => list.map((x) => <Row key={x.id} base={base} x={x} canApprove={can.approve} refresh={refresh} />);
++  return (
++    <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: can.ask ? "minmax(0, 1fr) minmax(0, 1fr)" : "minmax(0, 1fr)" } }}>
++      <Box sx={{ order: { md: 2 } }}>
++        <Card icon={HourglassTopRounded} title={t.waiting}>{waiting.length ? rows(waiting) : <Typography sx={{ color: "text.secondary" }}>{t.nothingWaiting}</Typography>}</Card>
++        <Card icon={HistoryRounded} title={t.history}>{rest.length ? rows(rest) : <Empty icon={ReceiptLongRounded}>{t.none}</Empty>}</Card>
++      </Box>
++      {can.ask && <Box><Ask branchId={branchId} money={money.data} refresh={refresh} /></Box>}
++    </Box>
++  );
++};
++export const ExpensesPage: React.FC = () => <BranchPage title={t.open}>{(id) => <Expenses branchId={id} />}</BranchPage>;
+diff --git a/src/cgmi/FeedPage.tsx b/src/cgmi/FeedPage.tsx
+new file mode 100755
+index 0000000..0399fd9
+--- /dev/null
++++ b/src/cgmi/FeedPage.tsx
+@@ -0,0 +1,120 @@
++import React from "react";
++import { Box, Button, Chip, MenuItem, TextField, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import CampaignRounded from "@mui/icons-material/CampaignRounded";
++import CheckRounded from "@mui/icons-material/CheckRounded";
++import EventRounded from "@mui/icons-material/EventRounded";
++import PlaceRounded from "@mui/icons-material/PlaceRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { PageHead } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { fromIso, todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { Said, useWork, type Notice } from "./forms";
++import { Manage, PublishDialog, Words, type Place } from "./Publish";
++import { life } from "./textLife";
++import { Card, color, Empty, Failed, Waiting } from "./ui";
++
++const t = life.feed;
++type Kind = keyof typeof t.kinds;
++export interface Post { id: string; unitName: string; kind: Kind; title: string; body: string; startsAt: string | null; endsAt: string | null; place: string | null; version: number; createdAt: string; canEdit: boolean; coming: number; iAmComing: boolean | null }
++export interface Feed { canPublish: Place[]; events: Post[]; announcements: Post[] }
++export const useFeed = () => useQuery<Feed, Error>({ queryKey: ["cgmi-feed"], queryFn: () => cgmiGet("/feed"), retry: false });
++
++const LAGOS = { timeZone: "Africa/Lagos" } as const;
++export const dayOf = (at: string) => new Date(at).toLocaleDateString("en-GB", LAGOS);
++const timeOf = (at: string) => new Date(at).toLocaleTimeString("en-GB", { ...LAGOS, hour: "2-digit", minute: "2-digit" });
++export const when = (p: Post) => (p.startsAt ? new Date(p.startsAt).toLocaleDateString("en-GB", { ...LAGOS, weekday: "long" }) + " " + dayOf(p.startsAt) + ", " + timeOf(p.startsAt) + (p.endsAt ? " – " + (dayOf(p.endsAt) === dayOf(p.startsAt) ? "" : dayOf(p.endsAt) + " ") + timeOf(p.endsAt) : "") : "");
++/** Lagos is one hour ahead of UTC all year. */
++const moment = (date: string, time: string) => { const iso = toIso(date); return iso && /^\d{2}:\d{2}$/.test(time) ? iso + "T" + time + ":00+01:00" : null; };
++
++export const DateBlock: React.FC<{ at: string }> = ({ at }) => (
++  <Box aria-hidden sx={{ width: 58, flex: "none", alignSelf: "flex-start", textAlign: "center", borderRadius: 3, overflow: "hidden", border: "1px solid " + color.line }}>
++    <Box sx={{ bgcolor: color.brand, color: "#fff", fontSize: 12, fontWeight: 700, py: 0.25 }}>{new Date(at).toLocaleDateString("en-GB", { ...LAGOS, month: "short" }).toUpperCase()}</Box>
++    <Box sx={{ fontSize: 24, fontWeight: 700, py: 0.4 }}>{new Date(at).toLocaleDateString("en-GB", { ...LAGOS, day: "numeric" })}</Box>
++  </Box>
++);
++
++const PostForm: React.FC<{ places: Place[]; item?: Post; onClose: () => void; onDone: (n: Notice) => void }> = ({ places, item, onClose, onDone }) => {
++  const draft = useDraft("post" + (item?.id || ""), "all", () => ({
++    kind: (item?.kind || "ANNOUNCEMENT") as Kind,
++    title: item?.title || "",
++    body: item?.body || "",
++    place: item?.place || "",
++    date: item?.startsAt ? dayOf(item.startsAt) : todayText(),
++    from: item?.startsAt ? timeOf(item.startsAt) : "09:00",
++    endDate: item?.endsAt ? dayOf(item.endsAt) : "",
++    to: item?.endsAt ? timeOf(item.endsAt) : ""
++  }), (v) => v.title !== (item?.title || "") || v.body !== (item?.body || "") || v.place !== (item?.place || ""));
++  const v = draft.value, event = v.kind === "EVENT";
++  const body = () => {
++    const startsAt = event ? moment(v.date, v.from) : null, endsAt = event && v.to ? moment(v.endDate || v.date, v.to) : null;
++    if (!v.title.trim()) return t.needTitle;
++    if (event && (!startsAt || (v.to && !endsAt))) return t.badTime;
++    if (startsAt && endsAt && Date.parse(endsAt) <= Date.parse(startsAt)) return t.badEnd;
++    return { ...(item ? {} : { kind: v.kind }), title: v.title.trim(), body: v.body.trim(), startsAt, endsAt, place: event && v.place.trim() ? v.place.trim() : null };
++  };
++  const field = (key: "title" | "body" | "place" | "date" | "from" | "to" | "endDate", label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} {...more} />;
++  return (
++    <PublishDialog title={item ? life.edit : t.add} kind="posts" places={places} item={item} body={body} onClose={onClose} onDone={(n) => { draft.clear(); onDone(n); }}>
++      <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++      {!item && <TextField select fullWidth margin="normal" label={t.kind} value={v.kind} onChange={(e) => draft.change({ kind: e.target.value as Kind })}>{(Object.keys(t.kinds) as Kind[]).map((k) => <MenuItem key={k} value={k}>{t.kinds[k]}</MenuItem>)}</TextField>}
++      {field("title", t.postTitle, { slotProps: { htmlInput: { maxLength: 120 } } })}
++      {event && (
++        <>
++          <Box sx={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 1.5 }}>{field("date", t.starts + " (DD/MM/YYYY)")}{field("from", life.dateTime, { type: "time", slotProps: { inputLabel: { shrink: true } } })}</Box>
++          <Box sx={{ display: "grid", gridTemplateColumns: "3fr 2fr", gap: 1.5 }}>{field("endDate", life.optional(t.ends), { placeholder: v.date })}{field("to", life.dateTime, { type: "time", slotProps: { inputLabel: { shrink: true } } })}</Box>
++          {field("place", life.optional(t.place), { slotProps: { htmlInput: { maxLength: 200 } } })}
++        </>
++      )}
++      {field("body", t.body, { multiline: true, minRows: 4, slotProps: { htmlInput: { maxLength: 4000 } } })}
++    </PublishDialog>
++  );
++};
++
++const Coming: React.FC<{ post: Post; onChanged: () => void }> = ({ post, onChanged }) => {
++  const { busy, notice, run } = useWork(), yes = !!post.iAmComing;
++  return (
++    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5, mt: 1 }}>
++      <Button variant={yes ? "contained" : "outlined"} disabled={busy} aria-pressed={yes} startIcon={yes ? <CheckRounded /> : undefined} onClick={() => void run(async () => { await cgmiPost("/events/" + post.id + "/coming", { coming: !yes }); onChanged(); })}>{yes ? t.amComing : t.coming}</Button>
++      {post.coming > 0 && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.count(post.coming)}</Typography>}
++      {notice && <Typography color="error" variant="body2">{notice.message}</Typography>}
++    </Box>
++  );
++};
++
++export const FeedPage: React.FC = () => {
++  const queryClient = useQueryClient(), { data, error, refetch } = useFeed();
++  const [editing, setEditing] = React.useState<Post | "new" | null>(null), [notice, setNotice] = React.useState<Notice | null>(null);
++  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-feed"] });
++  const places = data?.canPublish || [], events = data?.events || [], news = data?.announcements || [];
++  const row = (p: Post) => (
++    <Box component="article" key={p.id} sx={{ display: "flex", gap: 2, py: 2, "& + &": { borderTop: "1px solid " + color.line } }}>
++      {p.startsAt && <DateBlock at={p.startsAt} />}
++      <Box sx={{ flex: 1, minWidth: 0 }}>
++        <Typography component="h3" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3, overflowWrap: "anywhere" }}>{p.title}</Typography>
++        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, my: 0.5, color: "text.secondary", fontSize: 14 }}><Chip size="small" label={p.unitName} sx={{ bgcolor: color.brandSoft, color: color.brandDark, fontWeight: 600 }} />{p.startsAt ? when(p) : fromIso(p.createdAt.slice(0, 10))}</Box>
++        {p.place && <Typography sx={{ display: "flex", gap: 0.5, alignItems: "center", fontSize: 14, mb: 0.5 }}><PlaceRounded sx={{ fontSize: 18, color: color.brand }} />{p.place}</Typography>}
++        {p.body && <Words>{p.body}</Words>}
++        {p.kind === "EVENT" && <Coming post={p} onChanged={refresh} />}
++        {p.canEdit && <Manage name={p.title} path={"/posts/" + p.id} onEdit={() => setEditing(p)} onGone={refresh} />}
++      </Box>
++    </Box>
++  );
++  return (
++    <>
++      <PageHead title={t.open}>{places.length > 0 && <Button size="large" variant="contained" startIcon={<AddRounded />} onClick={() => setEditing("new")}>{t.add}</Button>}</PageHead>
++      {notice && <Box sx={{ mb: 2 }}><Said notice={notice} /></Box>}
++      {error && !data && <Failed error={error} retry={() => void refetch()} />}
++      {!data && !error && <Waiting />}
++      {data && (
++        <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" } }}>
++          <Card icon={EventRounded} title={t.events}>{events.length ? events.map(row) : <Empty icon={EventRounded}>{t.noEvents}</Empty>}</Card>
++          <Card icon={CampaignRounded} title={t.news}>{news.length ? news.map(row) : <Empty icon={CampaignRounded}>{t.noNews}</Empty>}</Card>
++        </Box>
++      )}
++      {editing && <PostForm places={places} item={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onDone={(n) => { setEditing(null); setNotice(n); refresh(); }} />}
++    </>
++  );
++};
+diff --git a/src/cgmi/FinderPage.tsx b/src/cgmi/FinderPage.tsx
+new file mode 100755
+index 0000000..ae11611
+--- /dev/null
++++ b/src/cgmi/FinderPage.tsx
+@@ -0,0 +1,114 @@
++import React from "react";
++import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
++import CallRounded from "@mui/icons-material/CallRounded";
++import ChurchRounded from "@mui/icons-material/ChurchRounded";
++import DirectionsRounded from "@mui/icons-material/DirectionsRounded";
++import EditLocationAltRounded from "@mui/icons-material/EditLocationAltRounded";
++import MyLocationRounded from "@mui/icons-material/MyLocationRounded";
++import SearchRounded from "@mui/icons-material/SearchRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage, PageHead } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { problem, Said, useWork } from "./forms";
++import { useMe } from "./Shell";
++import { text } from "./text";
++import { life } from "./textLife";
++import { Card, color, Empty, Failed, IconBadge, Waiting } from "./ui";
++
++const t = life.finder;
++interface Details { address: string; city: string; state: string; phone: string | null; services: string; latitude: number | null; longitude: number | null }
++interface Listed extends Details { name: string }
++interface Spot { latitude: number; longitude: number }
++
++const position = () => new Promise<Spot>((resolve, reject) => {
++  if (!navigator.geolocation) { reject(new Error("none")); return; }
++  navigator.geolocation.getCurrentPosition((p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }), reject, { timeout: 20000, maximumAge: 300000 });
++});
++/** Straight-line kilometres. Worked out here, so nobody's position leaves the phone. */
++const distance = (a: Spot, b: Spot) => {
++  const r = Math.PI / 180, h = Math.sin(((b.latitude - a.latitude) * r) / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(((b.longitude - a.longitude) * r) / 2) ** 2;
++  return 12742 * Math.asin(Math.sqrt(h));
++};
++const spotOf = (b: Details): Spot | null => (b.latitude !== null && b.longitude !== null ? { latitude: b.latitude, longitude: b.longitude } : null);
++const mapLink = (b: Listed) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.latitude !== null ? b.latitude + "," + b.longitude : [b.name, b.address, b.city, b.state].join(", "));
++
++const Find: React.FC = () => {
++  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/branch-finder"), retry: false });
++  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Spot | null>(null), [state, setState] = React.useState<"" | "busy" | "failed">("");
++  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch { setState("failed"); } };
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
++  const found = data.filter((b) => words.every((w) => [b.name, b.address, b.city, b.state].join(" ").toLowerCase().includes(w))).map((b) => { const spot = spotOf(b); return { b, km: me && spot ? distance(me, spot) : null }; }).sort((x, y) => (me ? (x.km ?? Infinity) - (y.km ?? Infinity) : 0));
++  return (
++    <>
++      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 1 }}>
++        <TextField sx={{ flex: "1 1 240px" }} label={t.search} value={q} onChange={(e) => setQ(e.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
++        <Button size="large" variant="outlined" startIcon={<MyLocationRounded />} disabled={state === "busy"} onClick={() => void near()}>{state === "busy" ? t.nearBusy : t.near}</Button>
++      </Box>
++      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{t.nearHelp}</Typography>
++      {state === "failed" && <Alert severity="info" sx={{ mb: 2 }}>{t.nearFailed}</Alert>}
++      {found.length === 0 && <Card><Empty icon={ChurchRounded}>{data.length ? t.none : t.noneListed}</Empty></Card>}
++      <Box sx={{ display: "grid", gap: { md: 2 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
++        {found.map(({ b, km }) => (
++          <Card key={b.name + b.address}>
++            <Box component="article" sx={{ display: "flex", gap: 2 }}>
++              <IconBadge icon={ChurchRounded} />
++              <Box sx={{ flex: 1, minWidth: 0 }}>
++                <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3 }}>{b.name}</Typography>
++                {km !== null && <Typography sx={{ color: color.brand, fontWeight: 600, fontSize: 14 }}>{t.away(km)}</Typography>}
++                <Typography>{b.address}, {b.city}, {b.state}</Typography>
++                {b.services && <Typography sx={{ whiteSpace: "pre-wrap", color: "text.secondary", fontSize: 14, mt: 0.5 }}>{b.services}</Typography>}
++                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
++                  <Button variant="contained" component="a" target="_blank" rel="noopener noreferrer" href={mapLink(b)} startIcon={<DirectionsRounded />}>{t.directions}</Button>
++                  {b.phone && <Button variant="outlined" component="a" href={"tel:" + b.phone} startIcon={<CallRounded />}>{text.ui.call}</Button>}
++                </Box>
++              </Box>
++            </Box>
++          </Card>
++        ))}
++      </Box>
++    </>
++  );
++};
++
++type Form = { listed: boolean; address: string; city: string; state: string; phone: string; services: string; spot: Spot | null };
++const EditForm: React.FC<{ branchId: string; place: (Details & { listed: boolean }) | null }> = ({ branchId, place }) => {
++  const queryClient = useQueryClient(), { busy, notice, setNotice, run } = useWork();
++  const [v, setV] = React.useState<Form>({ listed: place?.listed ?? true, address: place?.address || "", city: place?.city || "", state: place?.state || "", phone: place?.phone || "", services: place?.services || "", spot: place ? spotOf(place) : null });
++  const change = (next: Partial<Form>) => setV((old) => ({ ...old, ...next }));
++  const save = () => {
++    if (![v.address, v.city, v.state].every((x) => x.trim())) { setNotice(problem(t.need)); return; }
++    void run(async () => {
++      await cgmiPost("/branches/" + branchId + "/place", { listed: v.listed, address: v.address, city: v.city, state: v.state, phone: v.phone.trim() || null, services: v.services, latitude: v.spot?.latitude ?? null, longitude: v.spot?.longitude ?? null });
++      await queryClient.invalidateQueries({ queryKey: ["cgmi-finder"] });
++      setNotice({ severity: "success", message: text.saved });
++    });
++  };
++  const here = async () => { try { change({ spot: await position() }); } catch { setNotice(problem(t.nearFailed)); } };
++  const field = (key: "address" | "city" | "state" | "phone" | "services", label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => change({ [key]: e.target.value })} {...more} />;
++  return (
++    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
++      <FormControlLabel control={<Checkbox checked={v.listed} onChange={(e) => change({ listed: e.target.checked })} />} label={t.listed} />
++      {field("address", t.address)}
++      <Box sx={{ display: "grid", gap: { sm: 1.5 }, gridTemplateColumns: { sm: "1fr 1fr" } }}>{field("city", t.city)}{field("state", t.state)}</Box>
++      {field("phone", life.optional(t.phone), { type: "tel", helperText: t.phoneHelp })}
++      {field("services", t.services, { multiline: true, minRows: 2, slotProps: { htmlInput: { maxLength: 500 } } })}
++      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, my: 1 }}>
++        {v.spot ? <><Typography variant="body2">{t.hasPosition}</Typography><Button onClick={() => change({ spot: null })}>{t.clearPosition}</Button></> : <Button variant="outlined" startIcon={<MyLocationRounded />} onClick={() => void here()}>{t.here}</Button>}
++      </Box>
++      <Button type="submit" size="large" variant="contained" disabled={busy}>{busy ? text.saving : text.save}</Button>
++      <Said notice={notice} />
++    </Box>
++  );
++};
++const EditBranch: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const { data, error, refetch } = useQuery<{ canEdit: boolean; place: (Details & { listed: boolean }) | null }, Error>({ queryKey: ["cgmi-place", branchId], queryFn: () => cgmiGet("/branches/" + branchId + "/place"), retry: false, staleTime: Infinity, gcTime: 0 });
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  return <Card><EditForm branchId={branchId} place={data.place} /></Card>;
++};
++
++export const FinderPage: React.FC = () => {
++  const me = useMe(), [editing, setEditing] = React.useState(false), mayEdit = me.data?.can.includes("manageBranchDetails");
++  const change = <Button size="large" variant="outlined" startIcon={editing ? <SearchRounded /> : <EditLocationAltRounded />} onClick={() => setEditing(!editing)}>{editing ? t.open : t.manage}</Button>;
++  return editing ? <><Box sx={{ mb: 2 }}>{change}</Box><BranchPage title={t.manage}>{(id) => <EditBranch branchId={id} />}</BranchPage></> : <><PageHead title={t.open}>{mayEdit && change}</PageHead><Find /></>;
++};
 diff --git a/src/cgmi/FirstTimerForm.tsx b/src/cgmi/FirstTimerForm.tsx
 new file mode 100755
 index 0000000..1e3046e
@@ -4105,6 +4846,292 @@ index 0000000..cd4a23f
 +    </Card>
 +  );
 +};
+diff --git a/src/cgmi/MoneyBits.tsx b/src/cgmi/MoneyBits.tsx
+new file mode 100755
+index 0000000..214a46a
+--- /dev/null
++++ b/src/cgmi/MoneyBits.tsx
+@@ -0,0 +1,19 @@
++import React from "react";
++import { Box, MenuItem, TextField, Typography } from "@mui/material";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { cgmiGet } from "./cgmiApi";
++import { kobo, type Money } from "./money";
++import { money as words } from "./textMoney";
++import { color } from "./ui";
++
++export const useMoney = (branchId: string) => useQuery<Money, Error>({ queryKey: ["cgmi-money", branchId, "now"], queryFn: () => cgmiGet("/branches/" + branchId + "/money"), retry: false });
++/** Everything about a branch's money is asked for again after any change. */
++export const useMoneyRefresh = (branchId: string) => { const client = useQueryClient(); return () => void client.invalidateQueries({ queryKey: ["cgmi-money", branchId] }); };
++
++export const Pick: React.FC<{ label: string; value: string; onChange: (v: string) => void; options: { id: string; name: string }[]; help?: string }> = ({ label, value, onChange, options, help }) => (
++  <TextField select fullWidth margin="normal" label={label} value={options.some((o) => o.id === value) ? value : ""} helperText={help} onChange={(e) => onChange(e.target.value)}>{options.map((o) => <MenuItem key={o.id} value={o.id}>{o.name}</MenuItem>)}</TextField>
++);
++export const Amount: React.FC<{ value: string; onChange: (v: string) => void; label?: string }> = ({ value, onChange, label = words.amount }) => <TextField fullWidth margin="normal" label={label} value={value} onChange={(e) => onChange(e.target.value)} slotProps={{ htmlInput: { inputMode: "decimal", autoComplete: "off" } }} />;
++export const Line: React.FC<{ name: React.ReactNode; amount: number; strong?: boolean }> = ({ name, amount, strong }) => (
++  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 2, py: 0.9, ...(strong ? { borderTop: "1px solid " + color.line } : {}) }}><Typography sx={{ fontWeight: strong ? 700 : 400 }}>{name}</Typography><Typography sx={{ fontWeight: strong ? 700 : 500, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{kobo(amount)}</Typography></Box>
++);
+diff --git a/src/cgmi/NoticesPage.tsx b/src/cgmi/NoticesPage.tsx
+new file mode 100755
+index 0000000..aab7826
+--- /dev/null
++++ b/src/cgmi/NoticesPage.tsx
+@@ -0,0 +1,71 @@
++import React from "react";
++import { Alert, Box, ButtonBase, FormControlLabel, Switch, Typography } from "@mui/material";
++import NotificationsRounded from "@mui/icons-material/NotificationsRounded";
++import TuneRounded from "@mui/icons-material/TuneRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { Link } from "react-router-dom";
++import { PageHead } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { fromIso } from "./dates";
++import { problem, Said, useWork } from "./forms";
++import { pushState, turnOff, turnOn } from "./push";
++import { life } from "./textLife";
++import { Card, color, Empty, Failed, Waiting } from "./ui";
++
++const t = life.notices;
++interface Item { id: string; title: string; body: string; link: string; createdAt: string; unitName: string; read: boolean }
++interface Settings { email: { wanted: boolean; address: string; live: boolean; wording: string }; push: { devices: number; live: boolean; publicKey: string | null; wording: string } }
++const plain = (wording: string) => wording.replace(/^DRAFT-\d+: /, "");
++
++const SettingsCard: React.FC = () => {
++  const queryClient = useQueryClient(), { data, error, refetch } = useQuery<Settings, Error>({ queryKey: ["cgmi-notice-settings"], queryFn: () => cgmiGet("/notice-settings"), retry: false });
++  const { busy, notice, setNotice, run } = useWork(), key = data?.push.publicKey ?? null, known = !!data;
++  const [push, setPush] = React.useState("");
++  React.useEffect(() => { if (known) void pushState(key).then(setPush); }, [known, key]);
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const email = (wanted: boolean) => void run(async () => { await cgmiPost("/notice-settings/email", { wanted }); await queryClient.invalidateQueries({ queryKey: ["cgmi-notice-settings"] }); });
++  const popups = (on: boolean) => void run(async () => {
++    try { if (on) { if (!key || !(await turnOn(key))) setNotice(problem(t.pushFailed)); } else await turnOff(); } catch { setNotice(problem(t.pushFailed)); }
++    setPush(await pushState(key));
++  });
++  const line = { alignItems: "flex-start", mr: 0, "& .MuiSwitch-root": { mt: -0.5 } }, small = { color: "text.secondary", fontSize: 14 };
++  return (
++    <Card icon={TuneRounded} title={t.how}>
++      <Typography sx={{ mb: 2 }}>{t.howHelp}</Typography>
++      <Box sx={{ display: "grid", gap: 2 }}>
++        <FormControlLabel sx={line} control={<Switch checked={data.email.wanted} disabled={busy || !data.email.address} onChange={(e) => email(e.target.checked)} />} label={<Box><Box sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{t.email}{data.email.address ? ": " + data.email.address : ""}</Box><Typography sx={small}>{plain(data.email.wording)}</Typography>{!data.email.live && <Typography sx={small}><i>{t.pretend}</i></Typography>}</Box>} />
++        <FormControlLabel sx={line} control={<Switch checked={push === "on"} disabled={busy || !data.push.live || !["on", "off"].includes(push)} onChange={(e) => popups(e.target.checked)} />} label={<Box><Box sx={{ fontWeight: 600 }}>{t.push}</Box><Typography sx={small}>{plain(data.push.wording)}</Typography>{!data.push.live && <Typography sx={small}><i>{t.pretend}</i></Typography>}</Box>} />
++      </Box>
++      {data.push.live && t.pushStates[push] && <Alert severity="info" sx={{ mt: 2 }}>{t.pushStates[push]}</Alert>}
++      <Said notice={notice} />
++    </Card>
++  );
++};
++
++export const NoticesPage: React.FC = () => {
++  const queryClient = useQueryClient(), { data, error, refetch } = useQuery<Item[], Error>({ queryKey: ["cgmi-notices"], queryFn: () => cgmiGet("/notices"), retry: false });
++  const anyNew = !!data?.some((n) => !n.read);
++  // Seen is read. The list keeps its marks until the page is opened again.
++  React.useEffect(() => { if (anyNew) void cgmiPost("/notices/read").then(() => queryClient.invalidateQueries({ queryKey: ["cgmi-unread"] })).catch(() => {}); }, [anyNew, queryClient]);
++  return (
++    <>
++      <PageHead title={t.open} />
++      {error && !data && <Failed error={error} retry={() => void refetch()} />}
++      {!data && !error && <Waiting />}
++      <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 3fr) minmax(0, 2fr)" } }}>
++        {data && (
++          <Card icon={NotificationsRounded} title={t.open}>
++            {data.length === 0 && <Empty icon={NotificationsRounded}>{t.none}</Empty>}
++            {data.map((n) => (
++              <ButtonBase key={n.id} component={Link} to={"/" + n.link} sx={{ display: "flex", width: 1, gap: 1.5, textAlign: "left", alignItems: "flex-start", justifyContent: "flex-start", py: 1.75, "& + &": { borderTop: "1px solid " + color.line } }}>
++                <Box aria-hidden sx={{ width: 10, height: 10, mt: 0.9, flex: "none", borderRadius: 5, bgcolor: n.read ? "transparent" : color.gold }} />
++                <Box sx={{ minWidth: 0 }}><Typography sx={{ fontWeight: n.read ? 500 : 700, overflowWrap: "anywhere" }}>{n.title}</Typography><Typography sx={{ fontSize: 14, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{n.body.length > 180 ? n.body.slice(0, 180) + "…" : n.body}</Typography><Typography sx={{ color: "text.secondary", fontSize: 13 }}>{fromIso(n.createdAt.slice(0, 10))} · {n.unitName}</Typography></Box>
++              </ButtonBase>
++            ))}
++          </Card>
++        )}
++        <SettingsCard />
++      </Box>
++    </>
++  );
++};
+diff --git a/src/cgmi/Publish.tsx b/src/cgmi/Publish.tsx
+new file mode 100755
+index 0000000..fb908d3
+--- /dev/null
++++ b/src/cgmi/Publish.tsx
+@@ -0,0 +1,76 @@
++import React from "react";
++import { Alert, Box, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Button, FormControlLabel, MenuItem, TextField, Typography } from "@mui/material";
++import CampaignRounded from "@mui/icons-material/CampaignRounded";
++import { cgmiGet, cgmiPatch, cgmiPost } from "./cgmiApi";
++import { text } from "./text";
++import { life } from "./textLife";
++import { FormDialog, useSameId, useWork, type Notice } from "./forms";
++import { IconBadge } from "./ui";
++
++export interface Place { id: string; name: string; level: string }
++interface Audience { people: number; email: number; push: number; pretend: { email: boolean; push: boolean } }
++const t = life.tell;
++
++/** Shared by posts and sermons: where to publish, whether to send a notice, and a look at who gets it before anything goes out. */
++export const PublishDialog: React.FC<{ title: string; kind: "posts" | "sermons"; places: Place[]; item?: { id: string; version: number }; body: () => object | string; onClose: () => void; onDone: (notice: Notice) => void; children: React.ReactNode }> = ({ title, kind, places, item, body, onClose, onDone, children }) => {
++  // The smallest place comes first to mind: a branch before a region before HQ.
++  const [unit, setUnit] = React.useState(places[places.length - 1]?.id || ""), [tell, setTell] = React.useState(false), [audience, setAudience] = React.useState<Audience | null>(null);
++  const { busy, notice, setNotice, run } = useWork(), sameId = useSameId();
++  const save = (people: number | null) => run(async () => {
++    const values = body();
++    if (typeof values === "string") { setNotice({ severity: "error", message: values }); return; }
++    if (item) await cgmiPatch("/" + kind + "/" + item.id, { version: item.version, ...values });
++    else await cgmiPost("/units/" + unit + "/" + kind, { id: sameId({ unit, ...values }), ...values, tellPeople: people });
++    onDone({ severity: "success", message: item ? text.saved : life.feed.published });
++  });
++  const start = () => {
++    const values = body();
++    if (typeof values === "string") { setNotice({ severity: "error", message: values }); return; }
++    if (item || !tell) { void save(null); return; }
++    void run(async () => setAudience(await cgmiGet<Audience>("/units/" + unit + "/notice-audience")));
++  };
++  if (audience) {
++    return (
++      <Dialog open fullWidth maxWidth="xs">
++        <DialogTitle sx={{ fontWeight: 700 }}>{t.title}</DialogTitle>
++        <DialogContent>
++          <Box sx={{ display: "flex", gap: 2, alignItems: "center", mb: 1.5 }}><IconBadge icon={CampaignRounded} /><Box><Typography sx={{ fontSize: 28, fontWeight: 700, lineHeight: 1.1 }}>{audience.people.toLocaleString("en-NG")}</Typography><Typography>{t.people(audience.people)}</Typography></Box></Box>
++          <Typography>{t.extra(audience.email, audience.push)}</Typography><Typography>{t.cost}</Typography>
++          {(audience.pretend.email || audience.pretend.push) && <Alert severity="info" sx={{ mt: 1.5 }}>{t.pretend}</Alert>}
++          {notice && <Alert severity={notice.severity} sx={{ mt: 2 }}>{notice.message}</Alert>}
++        </DialogContent>
++        <DialogActions sx={{ p: 2 }}><Button size="large" disabled={busy} onClick={() => { setAudience(null); setNotice(null); }}>{text.cancel}</Button><Button size="large" variant="contained" disabled={busy} onClick={() => void save(audience.people)}>{t.go}</Button></DialogActions>
++      </Dialog>
++    );
++  }
++  return (
++    <FormDialog title={title} onClose={onClose} busy={busy} notice={notice} action={item ? text.save : life.publish} onSave={start}>
++      {!item && places.length > 1 && <TextField select fullWidth margin="normal" label={life.feed.from} helperText={life.feed.fromHelp} value={unit} onChange={(e) => setUnit(e.target.value)}>{places.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</TextField>}
++      {children}
++      {!item && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={tell} onChange={(e) => setTell(e.target.checked)} />} label={t.label} />}
++    </FormDialog>
++  );
++};
++
++/** Long words are folded, so the page stays short on a small screen. */
++export const Words: React.FC<{ children: string; limit?: number }> = ({ children, limit = 260 }) => {
++  const [open, setOpen] = React.useState(false), long = children.length > limit;
++  return (
++    <>
++      <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{long && !open ? children.slice(0, limit).trimEnd() + "…" : children}</Typography>
++      {long && <Button size="small" sx={{ px: 0, minHeight: 36 }} onClick={() => setOpen(!open)}>{open ? life.readLess : life.readMore}</Button>}
++    </>
++  );
++};
++
++/** Edit and remove, for people who may. */
++export const Manage: React.FC<{ path: string; onEdit: () => void; onGone: () => void; name: string }> = ({ path, onEdit, onGone, name }) => {
++  const { busy, notice, run } = useWork();
++  return (
++    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, alignItems: "center" }}>
++      <Button size="small" disabled={busy} aria-label={life.edit + ": " + name} onClick={onEdit}>{life.edit}</Button>
++      <Button size="small" color="error" disabled={busy} aria-label={life.remove + ": " + name} onClick={() => { if (window.confirm(life.removeQuestion)) void run(async () => { await cgmiPost(path + "/remove"); onGone(); }); }}>{life.remove}</Button>
++      {notice && <Typography color="error" variant="body2">{notice.message}</Typography>}
++    </Box>
++  );
++};
+diff --git a/src/cgmi/RecordMoney.tsx b/src/cgmi/RecordMoney.tsx
+new file mode 100755
+index 0000000..f9366e5
+--- /dev/null
++++ b/src/cgmi/RecordMoney.tsx
+@@ -0,0 +1,96 @@
++import React from "react";
++import { Box, Button, MenuItem, TextField, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import EditNoteRounded from "@mui/icons-material/EditNoteRounded";
++import { todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { problem, Said, useEntry } from "./forms";
++import { kobo, toKobo, type Money } from "./money";
++import { Amount, Pick } from "./MoneyBits";
++import { text } from "./text";
++import { money as words } from "./textMoney";
++import { Card, color } from "./ui";
++import { UnsentList } from "./UnsentList";
++
++const t = words.accounts;
++type Mode = "income" | "transfer" | "journal";
++type Side = "DEBIT" | "CREDIT";
++interface JournalLine { account: string; side: Side; amount: string }
++interface Form { mode: Mode; date: string; fund: string; description: string; into: string; amounts: Record<string, string>; from: string; to: string; amount: string; lines: JournalLine[] }
++const start = (): Form => ({ mode: "income", date: todayText(), fund: "GENERAL", description: "", into: "1000", amounts: {}, from: "1000", to: "1010", amount: "", lines: [{ account: "1000", side: "DEBIT", amount: "" }, { account: "3000", side: "CREDIT", amount: "" }] });
++
++/** Checks what was typed and shapes it for the server, or says what is wrong. */
++const prepare = (v: Form): { path: string; body: object; total: number } | string => {
++  const heldOn = toIso(v.date), common = { heldOn, fund: v.fund, description: v.description.trim() };
++  if (!heldOn) return text.badDate;
++  if (v.mode === "income") {
++    const lines = Object.entries(v.amounts).filter(([, a]) => a.trim()).map(([account, a]) => ({ account, amountKobo: toKobo(a) }));
++    if (!lines.length) return t.needIncome;
++    if (lines.some((l) => !l.amountKobo)) return words.badAmount;
++    return !common.description ? t.needWhat : { path: "/income", body: { ...common, into: v.into, lines }, total: lines.reduce((n, l) => n + (l.amountKobo || 0), 0) };
++  }
++  if (v.mode === "transfer") {
++    const amountKobo = toKobo(v.amount);
++    if (!amountKobo) return words.badAmount;
++    if (v.from === v.to) return t.sameAccount;
++    return !common.description ? t.needWhat : { path: "/transfers", body: { ...common, from: v.from, to: v.to, amountKobo }, total: amountKobo };
++  }
++  const lines = v.lines.filter((l) => l.amount.trim()).map((l) => ({ account: l.account, side: l.side, amountKobo: toKobo(l.amount) }));
++  if (lines.length < 2 || lines.some((l) => !l.amountKobo)) return words.badAmount;
++  const debit = lines.reduce((n, l) => n + (l.side === "DEBIT" ? l.amountKobo || 0 : 0), 0), credit = lines.reduce((n, l) => n + (l.side === "CREDIT" ? l.amountKobo || 0 : 0), 0);
++  if (debit !== credit) return t.difference(kobo(Math.abs(debit - credit)));
++  return !common.description ? t.needWhat : { path: "/journals", body: { ...common, lines }, total: debit };
++};
++
++export const RecordCard: React.FC<{ branchId: string; money: Money; refresh: () => void }> = ({ branchId, money, refresh }) => {
++  const draft = useDraft<Form>("money", branchId, start, (v) => !!(v.description || v.amount || Object.values(v.amounts).some(Boolean) || v.lines.some((l) => l.amount))), v = draft.value;
++  const entry = useEntry("money", branchId, refresh), ready = prepare(v), sum = Object.values(v.amounts).reduce((n, a) => n + (toKobo(a) || 0), 0);
++  const cash = money.money.map((m) => ({ id: m.code, name: m.name }));
++  const line = (i: number, next: Partial<JournalLine>) => draft.change({ lines: v.lines.map((l, k) => (k === i ? { ...l, ...next } : l)) });
++  const send = () => {
++    if (typeof ready === "string") { entry.setNotice(problem(ready)); return; }
++    void entry.submit("/branches/" + branchId + ready.path, `${v.date} · ${v.description.trim()} · ${kobo(ready.total)}`, ready.body, { clear: () => draft.clear({ mode: v.mode, date: v.date, into: v.into }), message: t.posted });
++  };
++  return (
++    <>
++      <UnsentList items={entry.unsent.items} onSend={() => void entry.unsent.send(true)} />
++      <Card icon={EditNoteRounded} title={t.record}>
++        <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); send(); }}>
++          <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++          <ToggleButtonGroup exclusive fullWidth color="primary" value={v.mode} onChange={(_e, mode: Mode | null) => { if (mode) { entry.setNotice(null); draft.change({ mode }); } }} sx={{ mb: 1, "& button": { textTransform: "none", fontWeight: 600, minHeight: 46, lineHeight: 1.2 } }}>
++            <ToggleButton value="income">{t.income}</ToggleButton><ToggleButton value="transfer">{t.transfer}</ToggleButton><ToggleButton value="journal">{t.journal}</ToggleButton>
++          </ToggleButtonGroup>
++          {v.mode !== "transfer" && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{v.mode === "income" ? t.incomeHelp : t.journalHelp}</Typography>}
++          {v.mode === "income" && (
++            <>
++              {money.accounts.filter((a) => a.kind === "INCOME").map((a) => (
++                <Box key={a.code} sx={{ display: "flex", alignItems: "center", gap: 1.5, mt: 1.25 }}><Typography component="label" htmlFor={"cgmi-in-" + a.code} sx={{ flex: 1 }}>{a.name}</Typography><TextField id={"cgmi-in-" + a.code} size="small" placeholder="0" value={v.amounts[a.code] || ""} onChange={(e) => draft.change({ amounts: { ...v.amounts, [a.code]: e.target.value } })} sx={{ width: 150 }} slotProps={{ htmlInput: { inputMode: "decimal", autoComplete: "off", style: { textAlign: "right" } } }} /></Box>
++              ))}
++              <Box aria-live="polite" sx={{ display: "flex", justifyContent: "space-between", p: 1.75, mt: 2, borderRadius: 3, color: "#fff", background: color.hero, fontWeight: 700, fontSize: 18 }}><span>{t.total}</span><span>{kobo(sum)}</span></Box>
++              <Pick label={t.into} value={v.into} onChange={(into) => draft.change({ into })} options={cash} />
++            </>
++          )}
++          {v.mode === "transfer" && <><Amount value={v.amount} onChange={(amount) => draft.change({ amount })} /><Pick label={t.from} value={v.from} onChange={(from) => draft.change({ from })} options={cash} /><Pick label={t.to} value={v.to} onChange={(to) => draft.change({ to })} options={cash} /></>}
++          {v.mode === "journal" && (
++            <Box sx={{ mt: 1.5 }}>
++              {v.lines.map((l, i) => (
++                <Box key={i} sx={{ display: "grid", gap: 1, gridTemplateColumns: "1fr 1fr", mb: 2 }}>
++                  <TextField select size="small" label={t.account} value={l.account} onChange={(e) => line(i, { account: e.target.value })} sx={{ gridColumn: "1 / -1" }}>{money.accounts.map((a) => <MenuItem key={a.code} value={a.code}>{a.code} {a.name}</MenuItem>)}</TextField>
++                  <TextField select size="small" value={l.side} aria-label={t.debit + " / " + t.credit} onChange={(e) => line(i, { side: e.target.value as Side })}><MenuItem value="DEBIT">{t.debit}</MenuItem><MenuItem value="CREDIT">{t.credit}</MenuItem></TextField>
++                  <TextField size="small" label={words.amount} value={l.amount} onChange={(e) => line(i, { amount: e.target.value })} slotProps={{ htmlInput: { inputMode: "decimal", autoComplete: "off" } }} />
++                </Box>
++              ))}
++              {v.lines.length < 20 && <Button startIcon={<AddRounded />} onClick={() => draft.change({ lines: [...v.lines, { account: "5900", side: "DEBIT", amount: "" }] })}>{t.addLine}</Button>}
++            </Box>
++          )}
++          <Pick label={words.fund} value={v.fund} onChange={(fund) => draft.change({ fund })} options={money.funds} help={words.fundHelp} />
++          <TextField fullWidth margin="normal" label={words.description} value={v.description} onChange={(e) => draft.change({ description: e.target.value })} slotProps={{ htmlInput: { maxLength: 300 } }} />
++          <TextField fullWidth margin="normal" label={t.heldOn} value={v.date} onChange={(e) => draft.change({ date: e.target.value })} />
++          <Button type="submit" fullWidth size="large" variant="contained" disabled={entry.busy} sx={{ mt: 1 }}>{entry.busy ? text.saving : text.save}</Button>
++          <Said notice={entry.notice} />
++        </Box>
++      </Card>
++    </>
++  );
++};
 diff --git a/src/cgmi/ReportPage.tsx b/src/cgmi/ReportPage.tsx
 new file mode 100755
 index 0000000..749d59d
@@ -4209,25 +5236,120 @@ index 0000000..749d59d
 +};
 +
 +export const ReportPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <BranchReport branchId={branchId} />}</BranchPage>;
+diff --git a/src/cgmi/SermonsPage.tsx b/src/cgmi/SermonsPage.tsx
+new file mode 100755
+index 0000000..ca2d769
+--- /dev/null
++++ b/src/cgmi/SermonsPage.tsx
+@@ -0,0 +1,80 @@
++import React from "react";
++import { Box, Button, InputAdornment, TextField, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
++import HeadphonesRounded from "@mui/icons-material/HeadphonesRounded";
++import PlayCircleRounded from "@mui/icons-material/PlayCircleRounded";
++import SearchRounded from "@mui/icons-material/SearchRounded";
++import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
++import { PageHead } from "./BranchPage";
++import { cgmiGet } from "./cgmiApi";
++import { fromIso, todayText, toIso } from "./dates";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { Said, type Notice } from "./forms";
++import { Manage, PublishDialog, type Place } from "./Publish";
++import { life } from "./textLife";
++import { Card, color, Empty, Failed, IconBadge, Waiting } from "./ui";
++
++const t = life.sermons;
++interface Sermon { id: string; unitName: string; title: string; preacher: string; preachedOn: string; scripture: string | null; notes: string; videoUrl: string | null; audioUrl: string | null; version: number; canEdit: boolean }
++
++const SermonForm: React.FC<{ places: Place[]; item?: Sermon; onClose: () => void; onDone: (n: Notice) => void }> = ({ places, item, onClose, onDone }) => {
++  const start = () => ({ title: item?.title || "", preacher: item?.preacher || "", date: item ? fromIso(item.preachedOn) : todayText(), scripture: item?.scripture || "", notes: item?.notes || "", videoUrl: item?.videoUrl || "", audioUrl: item?.audioUrl || "" });
++  const draft = useDraft("sermon" + (item?.id || ""), "all", start, (v) => (["title", "preacher", "scripture", "notes", "videoUrl", "audioUrl"] as const).some((k) => v[k] !== start()[k]));
++  const v = draft.value, or = (x: string) => x.trim() || null;
++  const body = () => {
++    const preachedOn = toIso(v.date);
++    if (!v.title.trim() || !v.preacher.trim() || !preachedOn) return t.need;
++    if ([v.videoUrl, v.audioUrl].some((u) => u.trim() && !/^https:\/\/\S+\.\S+/.test(u.trim()))) return t.badLink;
++    return { title: v.title.trim(), preacher: v.preacher.trim(), preachedOn, scripture: or(v.scripture), notes: v.notes.trim(), videoUrl: or(v.videoUrl), audioUrl: or(v.audioUrl) };
++  };
++  const field = (key: keyof typeof v, label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} {...more} />;
++  return (
++    <PublishDialog title={item ? life.edit : t.add} kind="sermons" places={places} item={item} body={body} onClose={onClose} onDone={(n) => { draft.clear(); onDone(n); }}>
++      <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++      {field("title", t.title)}{field("preacher", t.preacher)}{field("date", "Date (DD/MM/YYYY)")}{field("scripture", life.optional(t.scripture))}
++      {field("videoUrl", life.optional(t.video), { type: "url", helperText: t.links })}{field("audioUrl", life.optional(t.audio), { type: "url" })}
++      {field("notes", life.optional(t.notes), { multiline: true, minRows: 5, slotProps: { htmlInput: { maxLength: 20000 } } })}
++    </PublishDialog>
++  );
++};
++
++export const SermonsPage: React.FC = () => {
++  const queryClient = useQueryClient(), [typed, setTyped] = React.useState(""), [q, setQ] = React.useState("");
++  React.useEffect(() => { const timer = window.setTimeout(() => setQ(typed.trim()), 400); return () => window.clearTimeout(timer); }, [typed]);
++  const { data, error, refetch } = useQuery<{ canPublish: Place[]; items: Sermon[] }, Error>({ queryKey: ["cgmi-sermons", q], queryFn: () => cgmiGet("/sermons?q=" + encodeURIComponent(q)), retry: false, placeholderData: keepPreviousData });
++  const [editing, setEditing] = React.useState<Sermon | "new" | null>(null), [reading, setReading] = React.useState(""), [notice, setNotice] = React.useState<Notice | null>(null);
++  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-sermons"] }), places = data?.canPublish || [];
++  const out = { component: "a", target: "_blank", rel: "noopener noreferrer", variant: "contained" } as const;
++  return (
++    <>
++      <PageHead title={t.open}>{places.length > 0 && <Button size="large" variant="contained" startIcon={<AddRounded />} onClick={() => setEditing("new")}>{t.add}</Button>}</PageHead>
++      <TextField fullWidth label={t.search} value={typed} onChange={(e) => setTyped(e.target.value)} sx={{ mb: 2 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
++      {notice && <Box sx={{ mb: 2 }}><Said notice={notice} /></Box>}
++      {error && !data && <Failed error={error} retry={() => void refetch()} />}
++      {!data && !error && <Waiting />}
++      {data?.items.length === 0 && <Card><Empty icon={AutoStoriesRounded}>{q ? t.noneFound : t.none}</Empty></Card>}
++      {data?.items.map((s) => (
++        <Card key={s.id}>
++          <Box component="article" sx={{ display: "flex", gap: 2 }}>
++            <IconBadge icon={AutoStoriesRounded} tone="#5636B5" back="#EEE9FC" />
++            <Box sx={{ flex: 1, minWidth: 0 }}>
++              <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3, overflowWrap: "anywhere" }}>{s.title}</Typography>
++              <Typography>{s.preacher}{s.scripture ? " · " + s.scripture : ""}</Typography>
++              <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{fromIso(s.preachedOn)} · {s.unitName}</Typography>
++              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
++                {s.videoUrl && <Button {...out} href={s.videoUrl} startIcon={<PlayCircleRounded />}>{t.watch}</Button>}
++                {s.audioUrl && <Button {...out} variant="outlined" href={s.audioUrl} startIcon={<HeadphonesRounded />}>{t.listen}</Button>}
++                {s.notes && <Button variant="outlined" aria-expanded={reading === s.id} onClick={() => setReading(reading === s.id ? "" : s.id)}>{reading === s.id ? t.hideNotes : t.readNotes}</Button>}
++              </Box>
++              {reading === s.id && <Typography sx={{ whiteSpace: "pre-wrap", mt: 2, p: 2, borderRadius: 3, bgcolor: color.canvas, overflowWrap: "anywhere" }}>{s.notes}</Typography>}
++              {s.canEdit && <Box sx={{ mt: 1 }}><Manage name={s.title} path={"/sermons/" + s.id} onEdit={() => setEditing(s)} onGone={refresh} /></Box>}
++            </Box>
++          </Box>
++        </Card>
++      ))}
++      {editing && <SermonForm places={places} item={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onDone={(n) => { setEditing(null); setNotice(n); refresh(); }} />}
++    </>
++  );
++};
 diff --git a/src/cgmi/Shell.tsx b/src/cgmi/Shell.tsx
 new file mode 100755
-index 0000000..a517c10
+index 0000000..aa559c4
 --- /dev/null
 +++ b/src/cgmi/Shell.tsx
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,129 @@
 +import React from "react";
-+import { Alert, Avatar, Box, Button, ButtonBase, CssBaseline, Drawer, List, ListItemButton, ListItemIcon, ListItemText, ThemeProvider, Typography } from "@mui/material";
++import { Alert, Avatar, Badge, Box, Button, ButtonBase, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ThemeProvider, Typography } from "@mui/material";
++import AccountBalanceRounded from "@mui/icons-material/AccountBalanceRounded";
 +import AccountCircleRounded from "@mui/icons-material/AccountCircleRounded";
 +import AppsRounded from "@mui/icons-material/AppsRounded";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
++import CampaignRounded from "@mui/icons-material/CampaignRounded";
++import CelebrationRounded from "@mui/icons-material/CelebrationRounded";
 +import FactCheckRounded from "@mui/icons-material/FactCheckRounded";
 +import GroupsRounded from "@mui/icons-material/GroupsRounded";
 +import HomeRounded from "@mui/icons-material/HomeRounded";
 +import InsightsRounded from "@mui/icons-material/InsightsRounded";
 +import LogoutRounded from "@mui/icons-material/LogoutRounded";
++import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
 +import MenuRounded from "@mui/icons-material/MenuRounded";
++import NotificationsRounded from "@mui/icons-material/NotificationsRounded";
 +import PersonAddAlt1Rounded from "@mui/icons-material/PersonAddAlt1Rounded";
 +import PublicRounded from "@mui/icons-material/PublicRounded";
++import ReceiptLongRounded from "@mui/icons-material/ReceiptLongRounded";
 +import SmsRounded from "@mui/icons-material/SmsRounded";
++import TravelExploreRounded from "@mui/icons-material/TravelExploreRounded";
++import VolunteerActivismRounded from "@mui/icons-material/VolunteerActivismRounded";
 +import { useQuery } from "@tanstack/react-query";
 +import { Link, Outlet, useLocation } from "react-router-dom";
 +import { UserHelper } from "@churchapps/apphelper";
@@ -4235,6 +5357,8 @@ index 0000000..a517c10
 +import { Brand } from "./Brand";
 +import { cgmiGet, CgmiError } from "./cgmiApi";
 +import { text } from "./text";
++import { life } from "./textLife";
++import { money } from "./textMoney";
 +import { cgmiTheme, color, Waiting } from "./ui";
 +
 +export interface Me { displayName: string; roles: { role: keyof typeof text.ui.roles; unitName: string }[]; can: string[] }
@@ -4247,16 +5371,36 @@ index 0000000..a517c10
 +  { to: "/cgmi/report", label: text.reports.open, hint: text.ui.hints.report, can: "readReports", icon: InsightsRounded, tone: "#14663A", back: "#DFF5E8" },
 +  { to: "/cgmi/all-branches", label: text.reports.openDashboard, hint: text.ui.hints.branches, can: "readDashboard", icon: PublicRounded, tone: "#5636B5", back: "#EEE9FC" },
 +  { to: "/cgmi/messages", label: text.messages.open, hint: text.ui.hints.messages, can: "sendMessages", icon: SmsRounded, tone: "#8A5300", back: "#FFF1D2" },
-+  { to: "/cgmi/members", label: text.members.open, hint: text.ui.hints.members, can: "manageMembers", icon: FactCheckRounded, tone: "#0B6270", back: "#DDF3F6" }
++  { to: "/cgmi/members", label: text.members.open, hint: text.ui.hints.members, can: "manageMembers", icon: FactCheckRounded, tone: "#0B6270", back: "#DDF3F6" },
++  { to: "/cgmi/feed", label: life.feed.open, hint: life.feed.hint, can: "readUnits", icon: CampaignRounded, tone: "#1A4FB4", back: "#E5EEFD", group: "life" },
++  { to: "/cgmi/sermons", label: life.sermons.open, hint: life.sermons.hint, can: "readUnits", icon: AutoStoriesRounded, tone: "#5636B5", back: "#EEE9FC", group: "life" },
++  { to: "/cgmi/prayer", label: life.prayer.open, hint: life.prayer.hint, can: "usePrayer", icon: VolunteerActivismRounded, tone: "#A33A12", back: "#FDE9E0", group: "life" },
++  { to: "/cgmi/testimonies", label: life.testimonies.open, hint: life.testimonies.hint, can: "usePrayer", icon: CelebrationRounded, tone: "#8A5300", back: "#FFF1D2", group: "life" },
++  { to: "/cgmi/find-a-branch", label: life.finder.open, hint: life.finder.hint, can: "readUnits", icon: TravelExploreRounded, tone: "#0B6270", back: "#DDF3F6", group: "life" },
++  { to: "/cgmi/expenses", label: money.expenses.open, hint: money.expenses.hint, can: "readMoney", icon: ReceiptLongRounded, tone: "#8A5300", back: "#FFF1D2", group: "money" },
++  { to: "/cgmi/accounts", label: money.accounts.open, hint: money.accounts.hint, can: "readMoney", icon: AccountBalanceRounded, tone: "#14663A", back: "#DFF5E8", group: "money" },
++  { to: "/cgmi/team", label: life.team.open, hint: life.team.hint, can: "manageTeam", icon: ManageAccountsRounded, tone: "#1A4FB4", back: "#E5EEFD", group: "setup" },
++  { to: "/cgmi/notices", label: life.notices.open, hint: life.notices.hint, can: "readUnits", icon: NotificationsRounded, tone: "#A33A12", back: "#FDE9E0", group: "setup" }
 +];
++type Group = keyof typeof life.groups;
++/** The pages this person may open, under their headings. */
++export const groupsFor = (can: string[]) => (Object.keys(life.groups) as Group[]).map((id) => ({ id, title: life.groups[id], pages: PAGES.filter((p) => can.includes(p.can) && ((p as { group?: Group }).group || "work") === id) })).filter((g) => g.pages.length);
++
++const Bell: React.FC = () => {
++  const { data } = useQuery<{ unread: number }, Error>({ queryKey: ["cgmi-unread"], queryFn: () => cgmiGet("/notices/unread"), retry: false, refetchInterval: 120000 }), n = data?.unread || 0;
++  return <IconButton component={Link} to="/cgmi/notices" aria-label={life.notices.unread(n)} sx={{ width: 44, height: 44 }}><Badge badgeContent={n} color="error" max={99}><NotificationsRounded /></Badge></IconButton>;
++};
++
++const SHORT: Record<string, string> = { "/cgmi/report": text.ui.reportShort, "/cgmi/all-branches": text.reports.branches, "/cgmi/feed": life.feed.short, "/cgmi/prayer": life.prayer.short };
 +
 +const Layout: React.FC = () => {
 +  const { pathname } = useLocation(), [open, setOpen] = React.useState(false), me = useMe();
 +  React.useEffect(() => { setOpen(false); window.scrollTo(0, 0); }, [pathname]);
-+  const mine = PAGES.filter((p) => me.data?.can.includes(p.can)), home = { to: "/cgmi", label: text.ui.home, icon: HomeRounded };
++  const mine = PAGES.filter((p) => me.data?.can.includes(p.can)), groups = groupsFor(me.data?.can || []), home = { to: "/cgmi", label: text.ui.home, icon: HomeRounded };
 +  const noAccess = me.error instanceof CgmiError && me.error.status === 403;
 +  // On a phone, four buttons fit well. HQ sees its branches there; a branch sees its own report.
-+  const wanted = me.data?.can.includes("readDashboard") ? ["/cgmi/all-branches", "/cgmi/first-timers", "/cgmi/headcount"] : ["/cgmi/headcount", "/cgmi/first-timers", "/cgmi/report"];
++  const can = (what: string) => !!me.data?.can.includes(what);
++  const wanted = can("readDashboard") ? ["/cgmi/all-branches", "/cgmi/feed", "/cgmi/accounts"] : can("manageMembers") ? ["/cgmi/headcount", "/cgmi/first-timers", "/cgmi/feed"] : can("recordHeadcount") ? ["/cgmi/headcount", "/cgmi/first-timers", "/cgmi/feed"] : can("readMoney") ? ["/cgmi/accounts", "/cgmi/expenses", "/cgmi/feed"] : ["/cgmi/feed", "/cgmi/sermons", "/cgmi/prayer"];
 +  const bottom = [home, ...wanted.flatMap((to) => mine.filter((p) => p.to === to))];
 +  const initials = ((UserHelper.user?.firstName || " ")[0]! + (UserHelper.user?.lastName || " ")[0]!).toUpperCase(), role = me.data?.roles[0];
 +  const others = [
@@ -4276,15 +5420,15 @@ index 0000000..a517c10
 +    <Box sx={{ minHeight: "100dvh", bgcolor: color.canvas, color: color.ink, pl: { md: "264px" } }}>
 +      <Box component="nav" aria-label={text.ui.menu} sx={{ display: { xs: "none", md: "flex" }, flexDirection: "column", position: "fixed", inset: "0 auto 0 0", width: 264, p: 2, background: color.side, overflowY: "auto" }}>
 +        <Box sx={{ px: 1, pt: 1, pb: 3 }}><Brand light size={46} /></Box>
-+        <List disablePadding sx={{ flex: 1 }}>{[home, ...mine].map(item(true))}</List>
++        <List disablePadding sx={{ flex: 1, "& .MuiListItemButton-root": { minHeight: 42, py: 0.25 } }}>{item(true)(home)}{groups.map((g) => <React.Fragment key={g.id}><Typography sx={{ px: 2, pt: 1.5, pb: 0.5, fontSize: 12, fontWeight: 700, color: "rgba(255,255,255,.72)" }}>{g.title}</Typography>{g.pages.map(item(true))}</React.Fragment>)}</List>
 +        <List disablePadding sx={{ borderTop: "1px solid rgba(255,255,255,.15)", pt: 1.5 }}>{others.map(item(true))}</List>
 +      </Box>
 +      <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, display: "flex", alignItems: "center", justifyContent: { xs: "space-between", md: "flex-end" }, gap: 1.5, px: 2, height: 60, bgcolor: "rgba(255,255,255,.94)", borderBottom: "1px solid " + color.line }}>
 +        <Box sx={{ display: { md: "none" } }}><Brand /></Box>
-+        <ButtonBase component={Link} to="/profile" aria-label={text.ui.account} sx={{ gap: 1.25, borderRadius: 3, p: 0.75 }}>
++        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>{me.data && <Bell />}<ButtonBase component={Link} to="/profile" aria-label={text.ui.account} sx={{ gap: 1.25, borderRadius: 3, p: 0.75 }}>
 +          <Box sx={{ display: { xs: "none", sm: "block" }, textAlign: "right" }}><Box sx={{ fontWeight: 600, fontSize: 14 }}>{UserHelper.user?.firstName} {UserHelper.user?.lastName}</Box>{role && <Box sx={{ fontSize: 12, color: "text.secondary" }}>{text.ui.roles[role.role]}</Box>}</Box>
 +          <Avatar sx={{ width: 38, height: 38, bgcolor: color.brand, fontSize: 15, fontWeight: 700 }}>{initials}</Avatar>
-+        </ButtonBase>
++        </ButtonBase></Box>
 +      </Box>
 +      <Box component="main" sx={{ maxWidth: 1040, mx: "auto", px: { xs: 2, md: 4 }, pt: { xs: 2, md: 3 }, pb: { xs: "104px", md: 5 } }}>
 +        {noAccess ? <Alert severity="info" action={<Button color="inherit" component={Link} to="/dashboard">{text.ui.churchTools}</Button>}>{text.noAccess}</Alert> : (
@@ -4296,17 +5440,17 @@ index 0000000..a517c10
 +          const here = pathname === p.to, I = p.icon; return (
 +            <ButtonBase key={p.to} component={Link} to={p.to} aria-current={here ? "page" : undefined} sx={{ flex: "1 1 0", minWidth: 0, flexDirection: "column", height: 66, color: here ? color.brand : color.muted }}>
 +              <Box sx={{ px: 2, py: 0.25, borderRadius: 4, bgcolor: here ? color.brandSoft : "transparent", display: "grid" }}><I /></Box>
-+              <Box sx={{ fontSize: 12, fontWeight: here ? 700 : 500, mt: 0.25, whiteSpace: "nowrap" }}>{p.to === "/cgmi/report" ? text.ui.reportShort : p.to === "/cgmi/all-branches" ? text.reports.branches : p.label}</Box>
++              <Box sx={{ fontSize: 12, fontWeight: here ? 700 : 500, mt: 0.25, whiteSpace: "nowrap" }}>{SHORT[p.to] || p.label}</Box>
 +            </ButtonBase>
 +          );
 +        })}
 +        <ButtonBase onClick={() => setOpen(true)} aria-haspopup="dialog" sx={{ flex: "1 1 0", minWidth: 0, flexDirection: "column", height: 66, color: color.muted }}><MenuRounded sx={{ my: 0.25 }} /><Box sx={{ fontSize: 12, fontWeight: 500, mt: 0.25 }}>{text.ui.more}</Box></ButtonBase>
 +      </Box>
-+      <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)} slotProps={{ paper: { sx: { borderRadius: "22px 22px 0 0", p: 2, pb: 3 } } }}>
++      <Drawer anchor="bottom" open={open} onClose={() => setOpen(false)} slotProps={{ paper: { sx: { borderRadius: "22px 22px 0 0", p: 2, pb: 3, maxHeight: "88dvh" } } }}>
 +        <Box aria-hidden sx={{ width: 44, height: 5, borderRadius: 3, bgcolor: color.line, mx: "auto", mb: 1.5 }} />
 +        <Typography sx={{ fontWeight: 700, px: 2 }}>{UserHelper.user?.firstName} {UserHelper.user?.lastName}</Typography>
 +        {role && <Typography sx={{ color: "text.secondary", fontSize: 14, px: 2, mb: 1 }}>{text.ui.roles[role.role]} · {role.unitName}</Typography>}
-+        <List disablePadding>{[...mine.filter((p) => !bottom.some((b) => b.to === p.to)), ...others].map(item(false))}</List>
++        <List disablePadding>{groups.map((g) => { const pages = g.pages.filter((p) => !bottom.some((b) => b.to === p.to)); return pages.length > 0 && <React.Fragment key={g.id}><Typography sx={{ px: 2, pt: 1, pb: 0.5, fontSize: 13, fontWeight: 700, color: "text.secondary" }}>{g.title}</Typography>{pages.map(item(false))}</React.Fragment>; })}<Box sx={{ borderTop: "1px solid " + color.line, mt: 1, pt: 1 }}>{others.map(item(false))}</Box></List>
 +      </Drawer>
 +    </Box>
 +  );
@@ -4375,6 +5519,81 @@ index 0000000..70b652b
 +  "& .MuiOutlinedInput-root.Mui-focused fieldset": { borderColor: color.brand + " !important" },
 +  "& #login-links button": { color: color.brand + " !important", minHeight: 40 }
 +};
+diff --git a/src/cgmi/TeamPage.tsx b/src/cgmi/TeamPage.tsx
+new file mode 100755
+index 0000000..b6c399c
+--- /dev/null
++++ b/src/cgmi/TeamPage.tsx
+@@ -0,0 +1,69 @@
++import React from "react";
++import { Alert, Box, Button, Chip, MenuItem, TextField, Typography } from "@mui/material";
++import GroupsRounded from "@mui/icons-material/GroupsRounded";
++import PersonAddAlt1Rounded from "@mui/icons-material/PersonAddAlt1Rounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { problem, Said, useWork } from "./forms";
++import { text } from "./text";
++import { life } from "./textLife";
++import { Card, color, Failed, PersonAvatar, Waiting } from "./ui";
++
++const t = life.team;
++type Role = keyof typeof text.ui.roles;
++interface Person { id: string; name: string; role: Role; me: boolean }
++interface Team { mayGive: Role[]; mailReady: boolean; people: Person[] }
++const EMPTY = { firstName: "", lastName: "", email: "" };
++
++const Give: React.FC<{ base: string; roles: Role[]; onDone: () => void }> = ({ base, roles, onDone }) => {
++  const [v, setV] = React.useState(EMPTY), [role, setRole] = React.useState<Role>(roles.includes("BRANCH_ADMIN") ? "BRANCH_ADMIN" : roles[0]!), { busy, notice, setNotice, run } = useWork();
++  const field = (key: keyof typeof EMPTY, label: string, type = "text") => <TextField fullWidth margin="normal" type={type} label={label} value={v[key]} onChange={(e) => setV((old) => ({ ...old, [key]: e.target.value }))} />;
++  const save = () => {
++    if (!v.firstName.trim() || !v.lastName.trim() || !/^\S+@\S+\.\S+$/.test(v.email.trim())) { setNotice(problem(t.need)); return; }
++    void run(async () => {
++      const r = await cgmiPost<{ newAccount: boolean; invited: boolean }>(base, { firstName: v.firstName.trim(), lastName: v.lastName.trim(), email: v.email.trim(), role });
++      setV(EMPTY); onDone();
++      setNotice(r.newAccount && !r.invited ? { severity: "warning", message: t.notInvited } : { severity: "success", message: t.given + (r.invited ? " " + t.invited : "") });
++    });
++  };
++  return (
++    <Card icon={PersonAddAlt1Rounded} title={t.add}>
++      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
++        <Box sx={{ display: "grid", gap: { sm: 1.5 }, gridTemplateColumns: { sm: "1fr 1fr" } }}>{field("firstName", t.first)}{field("lastName", t.last)}</Box>
++        {field("email", t.email, "email")}
++        <TextField select fullWidth margin="normal" label={t.role} value={role} helperText={t.explain[role]} onChange={(e) => setRole(e.target.value as Role)}>{roles.map((r) => <MenuItem key={r} value={r}>{text.ui.roles[r]}</MenuItem>)}</TextField>
++        {!roles.includes("BRANCH_ADMIN") && <Typography sx={{ color: "text.secondary", fontSize: 14, mb: 1 }}>{t.leadersOnly}</Typography>}
++        <Button type="submit" fullWidth size="large" variant="contained" disabled={busy}>{busy ? text.saving : t.give}</Button>
++        <Said notice={notice} />
++      </Box>
++    </Card>
++  );
++};
++
++const Row: React.FC<{ base: string; person: Person; mayRemove: boolean; onDone: () => void }> = ({ base, person, mayRemove, onDone }) => {
++  const { busy, notice, run } = useWork(), role = text.ui.roles[person.role];
++  return (
++    <Box component="li" sx={{ py: 1.5, "& + &": { borderTop: "1px solid " + color.line } }}>
++      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
++        <PersonAvatar name={person.name} />
++        <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{person.name} {person.me && <Chip size="small" label={t.you} />}</Typography><Typography sx={{ color: "text.secondary", fontSize: 14 }}>{role}</Typography></Box>
++        {mayRemove && !person.me && <Button color="error" disabled={busy} aria-label={life.remove + ": " + person.name + ", " + role} onClick={() => { if (window.confirm(t.removeQuestion(person.name, role))) void run(async () => { await cgmiPost(base + "/" + person.id + "/remove"); onDone(); }); }}>{life.remove}</Button>}
++      </Box>
++      <Said notice={notice} />
++    </Box>
++  );
++};
++
++const TeamList: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/team", queryClient = useQueryClient(), refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-team", branchId] });
++  const { data, error, refetch } = useQuery<Team, Error>({ queryKey: ["cgmi-team", branchId], queryFn: () => cgmiGet(base), retry: false });
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  return (
++    <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" } }}>
++      {data.mayGive.length > 0 && <Give base={base} roles={data.mayGive} onDone={refresh} />}
++      <Card icon={GroupsRounded} title={t.people}>{data.people.length === 0 && <Alert severity="info">{text.firstTimers.nobody}</Alert>}<Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>{data.people.map((p) => <Row key={p.id} base={base} person={p} mayRemove={data.mayGive.includes(p.role)} onDone={refresh} />)}</Box></Card>
++    </Box>
++  );
++};
++export const TeamPage: React.FC = () => <BranchPage title={t.open}>{(id) => <TeamList branchId={id} />}</BranchPage>;
 diff --git a/src/cgmi/UnsentList.tsx b/src/cgmi/UnsentList.tsx
 new file mode 100755
 index 0000000..4a30ab3
@@ -4536,9 +5755,135 @@ index 0000000..3a20ffe
 +  const clear = (keep: Partial<T> = {}) => { try { localStorage.removeItem(key); } catch { /* storage unavailable */ } setValue({ ...initial(), ...keep }); setRestored(false); };
 +  return { value, change, clear, restored: restored && typed };
 +};
+diff --git a/src/cgmi/forms.tsx b/src/cgmi/forms.tsx
+new file mode 100755
+index 0000000..1e238d0
+--- /dev/null
++++ b/src/cgmi/forms.tsx
+@@ -0,0 +1,59 @@
++import React from "react";
++import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, type AlertColor } from "@mui/material";
++import { CgmiError } from "./cgmiApi";
++import { text } from "./text";
++import { life } from "./textLife";
++import { submitEntry, useUnsent, type Unsent } from "./unsent";
++
++export interface Notice { severity: AlertColor; message: string }
++export const problem = (message: string): Notice => ({ severity: "error", message });
++export const Said: React.FC<{ notice: Notice | null }> = ({ notice }) => (notice ? <Alert severity={notice.severity} sx={{ mt: 2 }} data-testid="cgmi-notice">{notice.message}</Alert> : null);
++
++/** For entries that may wait on the phone for a connection: kept first, then sent, and saved once however often they are sent. */
++export const useEntry = (kind: Unsent["kind"], branchId: string, onSent: () => void) => {
++  const [notice, setNotice] = React.useState<Notice | null>(null), [busy, setBusy] = React.useState(false);
++  const unsent = useUnsent(kind, branchId, onSent);
++  const submit = async (path: string, label: string, body: object, done: { clear: () => void; message?: string }) => {
++    const id = crypto.randomUUID();
++    setBusy(true); setNotice(null);
++    const result = await submitEntry({ id, kind, branchId, path, label, body: { id, ...body } });
++    setBusy(false);
++    if (result.state === "refused") { setNotice(problem(result.message || text.unsent.full)); return; }
++    done.clear();
++    setNotice(result.state === "sent" ? { severity: "success", message: done.message || text.saved } : { severity: "warning", message: text.unsent.kept });
++    if (result.state === "sent") onSent();
++  };
++  return { notice, setNotice, busy, submit, unsent };
++};
++
++/** A button's work: shows it is busy, and says plainly what went wrong. */
++export const useWork = () => {
++  const [busy, setBusy] = React.useState(false), [notice, setNotice] = React.useState<Notice | null>(null);
++  const run = async (work: () => Promise<void>) => {
++    setBusy(true); setNotice(null);
++    try { await work(); } catch (e) { setNotice(problem(e instanceof CgmiError ? e.message : life.lost)); }
++    setBusy(false);
++  };
++  return { busy, notice, setNotice, run };
++};
++
++/** The same id for the same words, so pressing again after a lost connection saves nothing twice. */
++export const useSameId = () => {
++  const last = React.useRef({ words: "", id: "" });
++  return (body: object) => {
++    const words = JSON.stringify(body);
++    if (last.current.words !== words) last.current = { words, id: crypto.randomUUID() };
++    return last.current.id;
++  };
++};
++
++export const FormDialog: React.FC<{ title: string; onClose: () => void; busy: boolean; notice: Notice | null; action: string; onSave: () => void; danger?: boolean; children: React.ReactNode }> = ({ title, onClose, busy, notice, action, onSave, danger, children }) => (
++  <Dialog open fullWidth maxWidth="sm" onClose={busy ? undefined : onClose}>
++    <DialogTitle sx={{ fontWeight: 700 }}>{title}</DialogTitle>
++    <DialogContent><Box component="form" id="cgmi-form" noValidate onSubmit={(e) => { e.preventDefault(); onSave(); }}>{children}</Box><Said notice={notice} /></DialogContent>
++    <DialogActions sx={{ p: 2 }}>
++      <Button size="large" disabled={busy} onClick={onClose}>{text.cancel}</Button>
++      <Button size="large" variant="contained" color={danger ? "error" : "primary"} type="submit" form="cgmi-form" disabled={busy}>{busy ? text.saving : action}</Button>
++    </DialogActions>
++  </Dialog>
++);
+diff --git a/src/cgmi/money.ts b/src/cgmi/money.ts
+new file mode 100755
+index 0000000..c2bd4e2
+--- /dev/null
++++ b/src/cgmi/money.ts
+@@ -0,0 +1,21 @@
++/** Typed naira to whole kobo, by its digits, never through a fraction. Null when it is not an amount. */
++export const toKobo = (typed: string): number | null => {
++  const m = /^(?:₦\s*)?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?$/.exec(typed.trim());
++  if (!m) return null;
++  const digits = m[1].replaceAll(",", "") + (m[2] || "").padEnd(2, "0");
++  return digits.length <= 13 ? Number(digits) : null;
++};
++export const kobo = (n: number) => {
++  const whole = Math.abs(n), part = whole % 100;
++  return (n < 0 ? "−₦" : "₦") + ((whole - part) / 100).toLocaleString("en-NG") + "." + String(part).padStart(2, "0");
++};
++/** Without kobo when there are none, for small screens. */
++export const shortKobo = (n: number) => kobo(n).replace(/\.00$/, "");
++/** Back into a box to edit. */
++export const typedKobo = (n: number) => shortKobo(n).slice(1);
++
++export interface Account { code: string; name: string; kind: "ASSET" | "LIABILITY" | "EQUITY" | "INCOME" | "EXPENSE"; isMoney: boolean }
++export interface Money {
++  accounts: Account[]; closedTo: string | null; waiting: number; money: { code: string; name: string; amountKobo: number }[]; funds: { id: string; name: string; amountKobo: number }[];
++  month: { incomeKobo: number; expenseKobo: number }; can: { ask: boolean; approve: boolean; record: boolean; budget: boolean };
++}
+diff --git a/src/cgmi/push.ts b/src/cgmi/push.ts
+new file mode 100755
+index 0000000..1382213
+--- /dev/null
++++ b/src/cgmi/push.ts
+@@ -0,0 +1,28 @@
++import { getPushStatus, type PushStatus } from "../helpers/AdminPushHelper";
++import { cgmiPost } from "./cgmiApi";
++
++const bytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(key.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
++const worker = () => navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
++
++/** Pop-ups from cgmi-core. ChurchApps has its own, with another key; one browser can hold only one, and ours is the one in use. */
++export const pushState = async (publicKey: string | null): Promise<PushStatus> => {
++  const state = await getPushStatus();
++  if (state !== "on") return state;
++  const now = await (await worker())?.pushManager.getSubscription(), key = now?.options.applicationServerKey;
++  return publicKey && key && btoa(String.fromCharCode(...new Uint8Array(key))) === btoa(String.fromCharCode(...bytes(publicKey))) ? "on" : "off";
++};
++export const turnOn = async (publicKey: string): Promise<boolean> => {
++  if ((await Notification.requestPermission()) !== "granted") return false;
++  const registration = await worker();
++  if (!registration) return false;
++  await (await registration.pushManager.getSubscription())?.unsubscribe();
++  const made = (await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) })).toJSON();
++  await cgmiPost("/notice-settings/devices", { endpoint: made.endpoint, p256dh: made.keys?.p256dh, auth: made.keys?.auth });
++  return true;
++};
++export const turnOff = async () => {
++  const now = await (await worker())?.pushManager.getSubscription();
++  if (!now) return;
++  await cgmiPost("/notice-settings/devices/remove", { endpoint: now.endpoint });
++  await now.unsubscribe();
++};
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100755
-index 0000000..7d5b906
+index 0000000..a7a2bac
 --- /dev/null
 +++ b/src/cgmi/text.ts
 @@ -0,0 +1,235 @@
@@ -4746,7 +6091,7 @@ index 0000000..7d5b906
 +    churchTools: "People, plans and more",
 +    account: "My account",
 +    signOut: "Sign out",
-+    roles: { HQ_ADMIN: "HQ admin", REGIONAL_OVERSEER: "Regional overseer", BRANCH_PASTOR: "Branch pastor", BRANCH_ADMIN: "Branch admin", FINANCE_OFFICER: "Finance officer", FOLLOW_UP_WORKER: "Follow-up worker", MEMBER: "Member" },
++    roles: { HQ_ADMIN: "HQ admin", REGIONAL_OVERSEER: "Regional overseer", BRANCH_PASTOR: "Church pastor", BRANCH_ADMIN: "Church admin", FINANCE_OFFICER: "Finance officer", FOLLOW_UP_WORKER: "Follow-up worker", MEMBER: "Member" },
 +    greeting: (hour: number) => (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"),
 +    hints: { headcount: "Record each service", firstTimers: "Welcome and follow up", report: "How this week went", branches: "Every branch, side by side", messages: "Send SMS to members", members: "Import and permissions" },
 +    what: "What would you like to do?",
@@ -4776,6 +6121,310 @@ index 0000000..7d5b906
 +    signInPoints: ["Headcounts for every service", "Follow-up for every first-timer", "Weekly reports for every branch"]
 +  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
++};
+diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
+new file mode 100755
+index 0000000..adb33c9
+--- /dev/null
++++ b/src/cgmi/textLife.ts
+@@ -0,0 +1,179 @@
++/** Wording for church life: feed, sermons, prayer, testimonies, branch finder, notices and team. */
++export const life = {
++  groups: { work: "Services and people", life: "Church life", money: "Money", setup: "Setting up" },
++  dateTime: "Time",
++  publish: "Publish",
++  edit: "Edit",
++  remove: "Remove",
++  removeQuestion: "Remove this for everyone?",
++  optional: (label: string) => label + " (optional)",
++  lost: "The connection was lost. What you wrote is still here. Press the button again; it will not be saved twice.",
++  readMore: "Read more",
++  readLess: "Show less",
++  tell: {
++    label: "Also send a notice to everyone it is for",
++    title: "Check before publishing",
++    people: (n: number) => (n === 1 ? "person will see the notice in the app" : "people will see the notice in the app"),
++    extra: (email: number, push: number) => `${email} of them also by email, and ${push} as a pop-up on their phone.`,
++    cost: "Cost: ₦0.00",
++    pretend: "Practice mode: no real email or pop-up is sent.",
++    go: "Publish and send"
++  },
++  feed: {
++    open: "News and events",
++    short: "News",
++    hint: "What is happening",
++    add: "New post",
++    kind: "What is it?",
++    kinds: { ANNOUNCEMENT: "Announcement", EVENT: "Event" },
++    from: "Publish for",
++    fromHelp: "Everyone in this place, and in every branch below it, will see it.",
++    postTitle: "Title",
++    body: "Message",
++    starts: "Starts",
++    ends: "Ends",
++    place: "Place",
++    events: "Coming up",
++    news: "Announcements",
++    noEvents: "No events coming up.",
++    noNews: "No announcements yet.",
++    coming: "I will come",
++    amComing: "You are coming",
++    count: (n: number) => (n === 1 ? "1 person is coming" : n + " people are coming"),
++    needTitle: "Write a title.",
++    badTime: "Write the date as DD/MM/YYYY and choose a time.",
++    badEnd: "The event must end after it starts.",
++    published: "Published."
++  },
++  sermons: {
++    open: "Sermons",
++    hint: "Listen, watch and read",
++    add: "Add a sermon",
++    search: "Search by title, preacher or Bible passage",
++    title: "Title",
++    preacher: "Preacher",
++    scripture: "Bible passage",
++    notes: "Notes",
++    video: "Video link",
++    audio: "Audio link",
++    links: "Paste links that start with https://, for example from YouTube. Opening them uses data.",
++    watch: "Watch",
++    listen: "Listen",
++    readNotes: "Read notes",
++    hideNotes: "Hide notes",
++    none: "No sermons yet.",
++    noneFound: "No sermon matches your search.",
++    need: "Fill in the title, the preacher and the date.",
++    badLink: "Links must start with https://"
++  },
++  prayer: {
++    open: "Prayer requests",
++    short: "Prayer",
++    hint: "Ask, and pray for others",
++    ask: "Ask for prayer",
++    body: "What should we pray for?",
++    who: "Who may read it?",
++    circles: { PASTOR: "Only the pastor", LEADERS: "The pastor and church admin", TEAM: "Pastor, church admin and follow-up team", BRANCH: "Everyone in my branch" } as Record<string, string>,
++    whoHelp: "Your name is shown to them. Nobody else can read it, not even headquarters.",
++    send: "Send request",
++    sent: "Your request has been sent.",
++    list: "Requests you can read",
++    none: "No prayer requests here yet.",
++    you: "You",
++    prayed: "I prayed",
++    didPray: "You prayed",
++    count: (n: number) => (n === 1 ? "1 person has prayed" : n + " people have prayed"),
++    answered: "Answered",
++    markAnswered: "Mark as answered",
++    withdraw: "Take back",
++    withdrawQuestion: "Take this request back? Its words will be erased for good.",
++    need: "Write your request first."
++  },
++  testimonies: {
++    open: "Testimonies",
++    hint: "Share what God has done",
++    share: "Share a testimony",
++    title: "Title",
++    body: "Your testimony",
++    showName: "Show my name",
++    send: "Send to the church leaders",
++    sent: "Thank you. A church leader will read it before others can see it.",
++    needAll: "Write a title and your testimony.",
++    needAgree: "Tick the box to agree first.",
++    waiting: "Waiting for a decision",
++    states: { WAITING: "Waiting", PUBLISHED: "Showing", DECLINED: "Not shown" } as Record<string, string>,
++    list: "Testimonies",
++    none: "No testimonies yet. Be the first to share.",
++    someone: "A member",
++    hiddenName: "wants their name hidden",
++    show: "Show it",
++    decline: "Do not show",
++    takeDown: "Take down",
++    withdraw: "Take back",
++    withdrawQuestion: "Take your testimony back? Its words will be erased for good."
++  },
++  finder: {
++    open: "Find a branch",
++    hint: "Addresses and service times",
++    search: "Search by town, state or name",
++    near: "Near me",
++    nearBusy: "Finding you…",
++    nearFailed: "Your phone did not give your position. Search by town instead.",
++    nearHelp: "Your position stays on this phone.",
++    away: (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km)) + " km away",
++    directions: "Directions",
++    none: "No branch matches your search.",
++    noneListed: "No branches are listed yet.",
++    manage: "Details of my branch",
++    listed: "Show this branch in the branch finder",
++    address: "Street address",
++    city: "Town or city",
++    state: "State",
++    phone: "Church phone number",
++    phoneHelp: "Everyone can see this. Use a church number, not a private one.",
++    services: "Service times",
++    here: "I am at the church now: save this position",
++    hasPosition: "Position saved. Near me will work for this branch.",
++    clearPosition: "Remove position",
++    need: "Fill in the address, the town and the state."
++  },
++  notices: {
++    open: "Notices",
++    hint: "Email and pop-ups",
++    none: "No notices yet.",
++    how: "How would you like to hear from us?",
++    howHelp: "Notices always show here in the app. You can also get them these ways.",
++    email: "By email",
++    emailTo: (address: string) => "To " + address,
++    push: "As pop-ups on this phone or computer",
++    pretend: "Practice mode: nothing real is sent yet.",
++    pushStates: { unsupported: "This app or browser cannot show pop-ups. On Android, open the site in Chrome.", install: "On an iPhone, first add this site to your Home Screen, then open it from there.", blocked: "Pop-ups are blocked for this site. Allow them in your browser's settings." } as Record<string, string>,
++    pushFailed: "Pop-ups could not be turned on. Try again.",
++    unread: (n: number) => (n === 0 ? "Notices" : `Notices, ${n} new`)
++  },
++  team: {
++    open: "Team and roles",
++    hint: "Who may do what",
++    add: "Give someone a role",
++    first: "First name",
++    last: "Last name",
++    email: "Email they sign in with",
++    role: "Role",
++    explain: {
++      BRANCH_PASTOR: "Leads the branch. Sees everything here, including the record of changes, and approves expenses.",
++      BRANCH_ADMIN: "Runs the branch day to day: members, services, messages, news, money and team. Cannot approve their own expenses.",
++      FINANCE_OFFICER: "Records money and asks for expenses. Does not see members or first-timers.",
++      FOLLOW_UP_WORKER: "Records headcounts and first-timers, and follows them up.",
++      MEMBER: "Reads news and sermons, asks for prayer and shares testimonies."
++    } as Record<string, string>,
++    give: "Give this role",
++    given: "Done. They have this role the next time they sign in.",
++    invited: "We sent them an email to choose a password.",
++    notInvited: "This is a new sign-in, but no invitation was sent, because email is not set up on this server. They cannot sign in until it is.",
++    people: "People with a role",
++    you: "You",
++    removeQuestion: (name: string, role: string) => `${name} will no longer be ${role} here. Continue?`,
++    leadersOnly: "Only headquarters appoints a pastor or church admin.",
++    need: "Fill in both names and a correct email address."
++  }
++};
+diff --git a/src/cgmi/textMoney.ts b/src/cgmi/textMoney.ts
+new file mode 100755
+index 0000000..d032455
+--- /dev/null
++++ b/src/cgmi/textMoney.ts
+@@ -0,0 +1,113 @@
++/** Wording for expenses, accounts and budgets. */
++export const money = {
++  amount: "Amount (₦)",
++  badAmount: "Write the amount in naira, for example 25,000 or 25,000.50.",
++  fund: "Fund",
++  fundHelp: "Money given for one purpose is kept apart.",
++  description: "What was it for?",
++  expenses: {
++    open: "Expenses",
++    hint: "Ask and approve",
++    add: "New expense",
++    help: "Someone else approves it before it enters the accounts.",
++    account: "Kind of spending",
++    paidFrom: "Paid from",
++    payee: "Paid to",
++    receipt: "Receipt number",
++    spentOn: "Date paid (DD/MM/YYYY)",
++    send: "Send for approval",
++    sent: "Sent for approval.",
++    waiting: "Waiting for approval",
++    history: "Decided",
++    none: "No expenses yet.",
++    nothingWaiting: "Nothing is waiting.",
++    approve: "Approve",
++    decline: "Decline",
++    reason: "Why?",
++    needReason: "Write a short reason.",
++    approveQuestion: (amount: string, payee: string) => `Approve ${amount} to ${payee}? It enters the accounts and cannot be changed afterwards, only taken back.`,
++    own: "Someone else must decide on your own expense.",
++    askedBy: (name: string) => "Asked by " + name,
++    decidedBy: (name: string) => "by " + name,
++    states: { WAITING: "Waiting", APPROVED: "Approved", DECLINED: "Declined" } as Record<string, string>,
++    reversed: "Taken back",
++    need: "Fill in who was paid and what it was for."
++  },
++  accounts: {
++    open: "Accounts",
++    hint: "Income, books and budget",
++    tabs: { today: "Today", entries: "Entries", statements: "Statements", budget: "Budget" },
++    inHand: "Money we have",
++    byFund: "Money by fund",
++    monthIn: "Income this month",
++    monthOut: "Spending this month",
++    waiting: (n: number) => (n === 1 ? "1 expense is waiting for approval" : n + " expenses are waiting for approval"),
++    closed: (day: string) => "The books are closed up to " + day + ".",
++    record: "Record",
++    income: "Income",
++    transfer: "Move money",
++    journal: "Other entry",
++    incomeHelp: "Enter totals only, never who gave what.",
++    into: "Where did the money go?",
++    from: "From",
++    to: "To",
++    total: "Total",
++    heldOn: "Date (DD/MM/YYYY)",
++    posted: "Recorded.",
++    needIncome: "Enter at least one amount.",
++    needWhat: "Write what it was for.",
++    sameAccount: "Choose two different accounts.",
++    journalHelp: "For opening balances and corrections. The two sides must be equal. Money going out belongs under Expenses.",
++    debit: "Debit",
++    credit: "Credit",
++    account: "Account",
++    addLine: "Add a line",
++    difference: (amount: string) => "The sides differ by " + amount,
++    equal: "Both sides are equal.",
++    kinds: { INCOME: "Income", EXPENSE: "Expense", TRANSFER: "Moved", JOURNAL: "Entry", REVERSAL: "Taken back" } as Record<string, string>,
++    period: "Period",
++    fromDay: "From (DD/MM/YYYY)",
++    toDay: "To (DD/MM/YYYY)",
++    show: "Show",
++    noEntries: "No entries in this period.",
++    first100: "Only the latest 100 are shown. Download the file for all of them.",
++    download: "Download for Excel",
++    takeBack: "Take back",
++    takeBackTitle: (n: number) => "Take back entry " + n,
++    takeBackHelp: "The entry stays, and a new one cancels it.",
++    reversedBy: (n: number) => "Taken back by entry " + n,
++    postedBy: (name: string) => "Recorded by " + name,
++    inOut: "Income and spending",
++    incomeTotal: "Total income",
++    expenseTotal: "Total spending",
++    surplus: "Left over",
++    deficit: "Overspent",
++    position: (day: string) => "What we own and owe on " + day,
++    assets: "We own",
++    liabilities: "We owe",
++    opening: "Opening balances",
++    source: "Where it came from",
++    kept: "Left over since the start",
++    balanced: "The books balance.",
++    notBalanced: "The books do not balance. Tell the person who looks after this system.",
++    trial: "Trial balance",
++    close: "Close the books",
++    closeHelp: "After closing, nothing can be recorded on or before that day.",
++    closeButton: "Close up to this day",
++    closeQuestion: (day: string) => `Close the books up to ${day}?`,
++    budgetYear: "Year",
++    earlier: "Earlier year",
++    later: "Later year",
++    budget: "Budget",
++    actual: "So far",
++    noBudget: "No budget",
++    setBudget: (name: string) => "Budget for " + name,
++    used: (percent: number) => percent + "% used",
++    reached: (percent: number) => percent + "% reached",
++    over: "Over budget",
++    yearAmount: "Amount for the whole year (₦)",
++    allBranches: "All branches this year",
++    branch: "Branch",
++    have: "Has now"
++  }
 +};
 diff --git a/src/cgmi/ui.tsx b/src/cgmi/ui.tsx
 new file mode 100755
@@ -4919,7 +6568,7 @@ index 0000000..2b676d4
 +export const Empty: React.FC<{ icon: Icon; children: React.ReactNode }> = ({ icon, children }) => <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 1.5, py: 4, color: "text.secondary", textAlign: "center" }}><IconBadge icon={icon} size={56} /><Typography>{children}</Typography></Box>;
 diff --git a/src/cgmi/unsent.ts b/src/cgmi/unsent.ts
 new file mode 100755
-index 0000000..6daa298
+index 0000000..1d34206
 --- /dev/null
 +++ b/src/cgmi/unsent.ts
 @@ -0,0 +1,100 @@
@@ -4931,7 +6580,7 @@ index 0000000..6daa298
 + * Entries waiting for a connection. Each has an id made here, so the server saves it once however often it is sent.
 + * They are kept per signed-in user, hold only what was typed, and are wiped as soon as the server has them.
 + */
-+export interface Unsent { id: string; kind: "headcount" | "firstTimer"; branchId: string; path: string; label: string; body: { id: string; [key: string]: unknown }; problem?: string }
++export interface Unsent { id: string; kind: "headcount" | "firstTimer" | "prayer" | "testimony" | "expense" | "money"; branchId: string; path: string; label: string; body: { id: string; [key: string]: unknown }; problem?: string }
 +
 +const EVERY_MS = 30 * 1000;
 +const CHANGED = "cgmi-unsent-changed";

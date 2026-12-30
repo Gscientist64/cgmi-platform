@@ -26,7 +26,7 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 - A free Pinggy link **closes after 60 minutes**. Its first page is a caution that also shows this laptop's internet address: tap **Enter site**. Send the link only to people trying the demo.
 - These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
-- SMS is in practice mode. Nothing is sent.
+- SMS, email and pop-ups are in practice mode. Nothing is sent.
 - **WhatsApp buttons open WhatsApp with an invented number. Do not send anything.**
 - Do `.\demo reset` the day before a presentation, so that the dates are fresh.
 
@@ -69,3 +69,12 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 6. **Pastor:** open Home. Only Benin Central is there.
 7. **HQ:** open Home. Every branch is compared there. Open All branches for the totals side by side.
 8. **HQ:** open Messages. Show the number of people and the cost before anything is sent.
+
+## Five more minutes: church life and money
+
+1. **Church admin:** open News and events. Add a post, tick the notice, and show the number of people before publishing.
+2. **Member, on a phone:** tap the bell, open the post, then tap "I will come" on an event.
+3. **Member:** open Prayer requests. Show the choice of who may read it.
+4. **Finance:** open Expenses and ask for one. **Church admin:** approve it. Point out that nobody can approve their own.
+5. **Finance:** open Accounts, then Statements and Budget.
+6. **HQ:** open Accounts. Every branch is side by side.

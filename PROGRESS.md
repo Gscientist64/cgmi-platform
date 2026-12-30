@@ -124,3 +124,13 @@ Church leaders who saw the screens said they looked poor and unfriendly.
 3. Day 14. Write a plan and get approval first. Days 9-10 (giving) moved to MVP 2.
 
 Still open from Days 7-8: a real send to test numbers, which needs the owner's BulkSMSNigeria account.
+
+## Owner's nine additions: built (30/12/2026)
+
+Church admin account and team page, expenses, news and events, sermons, prayer requests, branch finder, email and pop-up notices, testimonies, accounts and budgets.
+
+- 203 tests pass, including the wrong role and the wrong branch for each new part.
+- Checked in a phone-sized browser through the real ChurchApps as church admin, pastor, finance officer and member, including an expense entered without a connection.
+- **Not checked:** a real email, a real pop-up on a phone, the new pages in the Android test app, and very slow connections.
+- **Known gaps:** the Android test app cannot show pop-ups. A person new to the system needs an email invitation, so email must be set up before the team page can add them. Sermons link to audio and video, but do not hold the files. HQ has no books of its own. No receipt photos. Consent wording for email, pop-ups and testimonies is a draft.
+- **Next:** a Brevo account and sender address, keys for pop-ups, then giving by named people, receipts and Paystack in test mode.

@@ -190,3 +190,13 @@ Also found:
 - **Backups:** ChurchApps' guide says to stop it and copy all its storage together, so it stops for a few seconds each night. `age` encrypts with a public key. The private key never goes on the server.
 - **One release file** holds every program, built on the owner's computer. The server builds and downloads nothing, and going back means starting the previous version.
 - **Google fonts** are now ours, and the browser may contact only our address. This replaces the "still contacted" line in 006.
+
+## 008: Accounts, approvals and notices in cgmi-core (30/12/2026)
+
+- **Double entry, one list of accounts for every branch,** so HQ can add branches together. PostgreSQL itself refuses an entry whose sides differ, and any change to a posted one.
+- **Money leaves the books only with two people.** Expenses need someone else's approval. Journals cannot take money out of cash or bank, and nobody takes back money they recorded themselves. Without the last two rules, one person could get round approval.
+- **HQ reads branch money but does not record or approve it.**
+- **The church admin runs the branch,** but only HQ appoints pastors and church admins, and the record of changes stays with the pastor and HQ. That record watches the church admin too.
+- **Prayer requests are hidden from HQ and overseers.** Only the roles named on the request, held at that branch, can read it. The words are not in the audit log or in notices.
+- **Email through Brevo's web API and pop-ups by the Web Push standard,** both without a new dependency. The encryption matches the worked example in RFC 8291. Neither has been sent for real yet.
+- **Real sending needs `MESSAGING_LIVE=true` and the channel named in `MESSAGING_CHANNELS`.** Our server sends pop-ups only to Google, Mozilla, Apple and Microsoft addresses.

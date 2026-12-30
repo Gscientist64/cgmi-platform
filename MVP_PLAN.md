@@ -20,9 +20,13 @@ The plan assumes 14 working days. If there are fewer, use the cut list at the en
 
 All giving and payments: cash offerings and tithes, Paystack, and receipts. The finance officer role stays, but has nothing to do until then.
 
+## Added by the owner (30/12/2026)
+
+Church admin account and team page, expenses with approval, news and events, sermons, prayer requests, branch finder, email and pop-up notices, moderated testimonies, double-entry accounts and budgets. Income is recorded as totals only. Giving by named people, Paystack and receipts are still to come.
+
 ## Not in the MVP
 
-Livestream, Bible reader, chat, payroll, budgets, store, courses, children's check-in, rosters, app store release, multi-currency, a custom projection app.
+Livestream, Bible reader, chat, payroll, store, courses, children's check-in, rosters, app store release, multi-currency, a custom projection app.
 
 ## Days 1-2: test the base, then decide
 

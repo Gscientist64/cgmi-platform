@@ -45,6 +45,12 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 - `src/components/Header.tsx`: the Dashboard link. `src/helpers/Themes.ts`: the header colour of the ChurchApps screens.
 - `index.html` and `public/`: name, app icons and logo pictures, made from `CGMI Logo.jpg`.
 
+**12. Church life, money and team pages (30/12/2026)**
+
+- New files in `src/cgmi/`: `FeedPage`, `SermonsPage`, `CarePages` (prayer and testimonies), `FinderPage`, `NoticesPage`, `TeamPage`, `ExpensesPage`, `AccountsPage`, `RecordMoney`, and shared parts `Publish`, `forms`, `MoneyBits`, `money`, `push`. Wording is in `textLife.ts` and `textMoney.ts`.
+- `src/Authenticated.tsx`: nine more CGMI routes. `Shell.tsx` groups the menu and shows a bell.
+- Pop-ups use ChurchApps' own `public/sw.js`, unchanged. A browser holds one subscription, so turning ours on replaces any made from the ChurchApps profile page.
+
 **Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 
 **Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.
