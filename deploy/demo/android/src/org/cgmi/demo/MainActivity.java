@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -31,13 +32,27 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.Collections;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The CGMI web app in a full-screen window, for trying the demo on a phone. The demo's address changes, so the app asks for it. */
+/** The CGMI web app in a full-screen window, for trying the demo on a phone. The demo's address changes, so the laptop leaves it on ntfy.sh and the app looks there. It can also be pasted. */
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final Pattern ADDRESS = Pattern.compile("(https?://)?([A-Za-z0-9.-]+)(:[0-9]{1,5})?");
+    private static final Pattern LEFT = Pattern.compile("\"message\":\"([^\"]*)\"");
+    private static final Pattern TRUSTED = Pattern.compile("https://[a-z0-9.-]+\\.(pinggy-free\\.link|lhr\\.life)");
+    private static final int LOOK_EVERY = 45000;
+    private final Handler clock = new Handler();
+    private final Runnable look = new Runnable() {
+        @Override
+        public void run() { find(false); clock.postDelayed(this, LOOK_EVERY); }
+    };
+    private boolean pasted;
     private WebView web;
     private View setup;
     private TextView message;
@@ -53,8 +68,8 @@ public class MainActivity extends Activity {
         root.addView(web);
         root.addView(setup);
         setContentView(root);
-        String saved = saved();
-        if (saved.isEmpty()) ask("Paste the demo address from the laptop."); else open(saved);
+        ask("Looking for the demo...");
+        find(true);
     }
 
     private String saved() { return getPreferences(MODE_PRIVATE).getString("address", ""); }
@@ -69,15 +84,72 @@ public class MainActivity extends Activity {
         return host.contains(".") && !"http://".equals(m.group(1)) ? "https://" + host + port : null;
     }
 
+    private void use(String address) {
+        getPreferences(MODE_PRIVATE).edit().putString("address", address).apply();
+        field.setText("");
+        open(address);
+    }
+
+    /** The newest notice left by the laptop: an address, "closed", or null when there is none. */
+    static String newest(String notices) {
+        Matcher m = LEFT.matcher(notices);
+        String last = null;
+        while (m.find()) last = m.group(1);
+        return last == null || last.equals("closed") || TRUSTED.matcher(last).matches() ? last : null;
+    }
+
+    /** Looks for the current address. Says what happened only when the person is waiting for it. */
+    private void find(final boolean waiting) {
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                String found = null;
+                boolean reached = false;
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL("https://ntfy.sh/" + getString(R.string.topic) + "/json?poll=1&since=12h").openConnection();
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(15000);
+                    try {
+                        InputStream in = c.getInputStream();
+                        ByteArrayOutputStream all = new ByteArrayOutputStream();
+                        byte[] part = new byte[4096];
+                        for (int n; (n = in.read(part)) > 0 && all.size() < 200000;) all.write(part, 0, n);
+                        found = newest(all.toString("UTF-8"));
+                        reached = true;
+                    } finally {
+                        c.disconnect();
+                    }
+                } catch (Exception e) { /* no connection: said below */ }
+                final String address = found;
+                final boolean online = reached;
+                runOnUiThread(new Runnable() {
+                    @Override
+                    public void run() { found(address, online, waiting); }
+                });
+            }
+        }).start();
+    }
+
+    private void found(String address, boolean online, boolean waiting) {
+        if (isDestroyed()) return;
+        boolean showing = web.getVisibility() == View.VISIBLE;
+        if (address != null && !address.equals("closed")) {
+            // A page that is already open changes only when the laptop has a new link, never over an address typed by hand.
+            if (waiting || (!pasted && !(showing && address.equals(saved())) && !(field.hasFocus() && field.getText().length() > 0))) { pasted = false; use(address); }
+        } else if (waiting) {
+            ask(online ? "The demo is not running. Start CGMI Demo on the laptop, then tap Find the demo." : "No internet connection. Check it, then tap Find the demo.");
+        }
+    }
+
     private void open(String address) {
         setup.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
-        web.loadUrl(address + "/admin/cgmi");
+        // Pinggy shows a caution page to browsers and offers this header to skip it.
+        web.loadUrl(address + "/admin/cgmi", Collections.singletonMap("X-Pinggy-No-Screen", "1"));
     }
 
     private void ask(String why) {
         message.setText(why);
-        if (field.getText().length() == 0) field.setText(saved());
         web.setVisibility(View.GONE);
         setup.setVisibility(View.VISIBLE);
     }
@@ -102,12 +174,12 @@ public class MainActivity extends Activity {
 
             @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) ask("Could not reach the demo. Check the connection and try again. If the link has ended, paste the new one.");
+                if (request.isForMainFrame()) ask("Could not reach the demo. Check the connection, and that CGMI Demo is running on the laptop. Then tap Find the demo.");
             }
 
             @Override
             public void onReceivedHttpError(WebView view, WebResourceRequest request, WebResourceResponse answer) {
-                if (request.isForMainFrame() && answer.getStatusCode() >= 400) ask("This link does not lead to the demo any more. Paste the new one from the laptop.");
+                if (request.isForMainFrame() && answer.getStatusCode() >= 400) ask("This link has ended. The laptop is getting a new one. Tap Find the demo in a minute.");
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
@@ -162,6 +234,14 @@ public class MainActivity extends Activity {
         message.setGravity(Gravity.CENTER);
         message.setPadding(0, 0, 0, dp(16));
         box.addView(message);
+        box.addView(button("Find the demo", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) { message.setText("Looking for the demo..."); find(true); }
+        }), wide(dp(64)));
+        TextView or = new TextView(this);
+        or.setText("Or paste an address:");
+        or.setPadding(0, dp(32), 0, 0);
+        box.addView(or);
         field = new EditText(this);
         field.setHint("https://...");
         field.setSingleLine(true);
@@ -179,9 +259,8 @@ public class MainActivity extends Activity {
             public void onClick(View v) {
                 String address = clean(field.getText().toString());
                 if (address == null) { message.setText("That is not a demo address. It starts with https://"); return; }
-                getPreferences(MODE_PRIVATE).edit().putString("address", address).apply();
-                field.setText("");
-                open(address);
+                pasted = true;
+                use(address);
             }
         }), wide(dp(56)));
         ScrollView scroll = new ScrollView(this);
@@ -213,8 +292,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        clock.postDelayed(look, LOOK_EVERY);
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
+        clock.removeCallbacks(look);
         CookieManager.getInstance().flush();
     }
 

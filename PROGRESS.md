@@ -71,7 +71,7 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 
 - `deploy/demo`: an invented church with three branches, start, stop and reset commands, and a ten-minute script. HQ admin, pastor and usher sign-ins were checked in a browser at phone width.
 - **Internet link:** works through Pinggy. The spare, localhost.run, connects but was too slow to open the app. Sign-in, home and headcount were checked through it in a browser at phone width. Cloudflare's free link never worked here.
-- **Android test app** (`deploy/demo/android`), asked for by the owner and outside MVP_PLAN.md. A window around the web app, for the demo only. Built and signed, not yet run on a phone.
+- **Android test app** (`deploy/demo/android`), asked for by the owner and outside MVP_PLAN.md. A window around the web app, for the demo only. It finds the current link by itself. `start-demo.cmd` starts everything with one double-click and renews the link; tested, except starting Docker Desktop from closed. Built and signed, not yet run on a phone.
 - The owner chose to rent no server until the church agrees.
 
 ## New look: done (30/12/2026)

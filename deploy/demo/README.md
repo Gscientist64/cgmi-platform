@@ -2,6 +2,12 @@
 
 A complete copy of the system with an invented church. **Never enter real people's details:** it has no backups, and the link can be reached from the internet.
 
+## The easy way
+
+Double-click **CGMI Demo** on the desktop (it runs `start-demo.cmd`). It starts Docker Desktop if needed, then the demo and its internet link, and gets a new link whenever one ends. Keep the window open. Press Enter in it to finish. The Android app finds the address by itself.
+
+## Commands
+
 Needs Docker Desktop running. In PowerShell:
 
 ```powershell
@@ -28,9 +34,10 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 
 `run\CGMI-demo.apk` is a small window around the same screens, for trying the demo on a phone. It is not in the Play Store and is not the final member app.
 
-1. Run `.\demo link` and send yourself the address and the APK, for example by WhatsApp.
-2. On the phone, open the APK and allow the installation.
-3. Open **CGMI Demo**, paste the address and tap **Open**. When the link ends, the app asks for the new address.
+1. Send yourself the APK, for example by WhatsApp. On the phone, open it and allow the installation.
+2. Start **CGMI Demo** on the laptop, then open the app. After a new link, sign in again.
+
+How it finds the address: the laptop leaves it on ntfy.sh, a free notice service, under a long random name kept in `run\app-topic.txt` and inside the APK. Only the address is sent. The app accepts only Pinggy and localhost.run addresses from there. `demo link` does not leave a notice: paste that address by hand.
 
 Downloads do not work in it. Over a USB cable with port forwarding, use `localhost:8095` as the address.
 
