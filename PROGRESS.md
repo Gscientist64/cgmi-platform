@@ -67,6 +67,12 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 - 157 tests pass. The leak test passes through the front door.
 - **Not tested:** a real server, HTTPS with a real domain, the nightly timer, start-up after a real restart, email, and backups with a real amount of data.
 
+## Demo for the church: works on the laptop, internet link does not (30/12/2026)
+
+- `deploy/demo`: an invented church with three branches, start, stop and reset commands, and a ten-minute script. HQ admin, pastor and usher sign-ins were checked in a browser at phone width.
+- **Cloudflare's free temporary link:** connected, but the address was never published, in five tries. Try again another day, or use a tunnel with our own domain name.
+- The owner chose to rent no server until the church agrees.
+
 ## Known gaps
 
 - With very long delays, opening a page takes about 19 seconds, because ChurchApps makes many small requests one after another when it starts.

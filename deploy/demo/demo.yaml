@@ -1,0 +1,11 @@
+# Added to production.yaml for the demo. The link is only open while this runs, and never opens by itself.
+services:
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: [link]
+    restart: "no"
+    command: tunnel --no-autoupdate --url http://web:80
+    networks: [front]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
