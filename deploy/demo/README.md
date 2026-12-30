@@ -16,12 +16,33 @@ cd C:\cgmi_3\deploy\demo
 Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (demo)** after signing in.
 
 - The address is different every time, and works only while the laptop is on and connected.
-- **On 30/12/2026 `link` did not work:** the tunnel connected, but Cloudflare never published the address, in five tries. So nobody has used the demo through a link yet.
-- Cloudflare offers these free addresses for testing and does not promise that they stay up. **Present from the laptop itself.** Treat phones as an extra.
+- The link comes from **Pinggy**, or from localhost.run if Pinggy fails. To choose the second one: `.\demo link localhost.run`. Both are free and need no account. Cloudflare's free links did not work here on 30/12/2026.
+- A free Pinggy link **closes after 60 minutes**. Its first page is a caution that also shows this laptop's internet address: tap **Enter site**. Send the link only to people trying the demo.
+- These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
 - SMS is in practice mode. Nothing is sent.
 - **WhatsApp buttons open WhatsApp with an invented number. Do not send anything.**
 - Do `.\demo reset` the day before a presentation, so that the dates are fresh.
+
+## Android test app
+
+`run\CGMI-demo.apk` is a small window around the same screens, for trying the demo on a phone. It is not in the Play Store and is not the final member app.
+
+1. Run `.\demo link` and send yourself the address and the APK, for example by WhatsApp.
+2. On the phone, open the APK and allow the installation.
+3. Open **CGMI Demo**, paste the address and tap **Open**. When the link ends, the app asks for the new address.
+
+Downloads do not work in it. Over a USB cable with port forwarding, use `localhost:8095` as the address.
+
+To build it again, in Git Bash in this folder, raising the number at the end each time:
+
+```bash
+export MSYS_NO_PATHCONV=1
+docker build -t cgmi-android-build - < android/Dockerfile
+docker run --rm --network none -v "$(cygpath -m android):/app:ro" -v "$(cygpath -m run):/out" cgmi-android-build sh /app/build.sh 2
+```
+
+`run\android-key.jks` signs the app. If it is lost, uninstall the old app before installing a new one.
 
 First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 

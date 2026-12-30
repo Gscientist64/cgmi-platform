@@ -70,7 +70,8 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 ## Demo for the church: works on the laptop, internet link does not (30/12/2026)
 
 - `deploy/demo`: an invented church with three branches, start, stop and reset commands, and a ten-minute script. HQ admin, pastor and usher sign-ins were checked in a browser at phone width.
-- **Cloudflare's free temporary link:** connected, but the address was never published, in five tries. Try again another day, or use a tunnel with our own domain name.
+- **Internet link:** works through Pinggy, with localhost.run as the spare. Sign-in, home and headcount were checked through it in a browser at phone width. Cloudflare's free link never worked here.
+- **Android test app** (`deploy/demo/android`), asked for by the owner and outside MVP_PLAN.md. A window around the web app, for the demo only.
 - The owner chose to rent no server until the church agrees.
 
 ## New look: done (30/12/2026)

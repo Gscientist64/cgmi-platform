@@ -1,11 +1,12 @@
 # Added to production.yaml for the demo. The link is only open while this runs, and never opens by itself.
+# It is an ordinary SSH tunnel to the free service chosen by demo.sh. That service can see the traffic: invented data only.
 services:
   tunnel:
-    image: cloudflare/cloudflared:latest
+    image: alpine:3
     profiles: [link]
     restart: "no"
-    command: tunnel --no-autoupdate --url http://web:80
+    environment:
+      TUNNEL: ${TUNNEL:-}
+    command: ["sh", "-c", "apk add -q openssh-client && exec ssh -T -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=20 -o ExitOnForwardFailure=yes $$TUNNEL"]
     networks: [front]
-    read_only: true
-    cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
