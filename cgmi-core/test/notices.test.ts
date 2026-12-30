@@ -102,7 +102,7 @@ describe("real sending is off unless switched on", () => {
       await assert.rejects(send(), Refused); answer = 429; await assert.rejects(send(), Unreachable); answer = 201; await send();
       answer = 500; await assert.rejects(send(), (e: Error) => !(e instanceof Refused) && !(e instanceof Unreachable));
     } finally { s.closeAllConnections(); await new Promise((r) => s.close(r)); }
-    await assert.rejects(send(), Unreachable);
+    await assert.rejects(new Brevo("k", "a@church.example", "https://church.example", "http://127.0.0.1:59998").send("x@invented.example", { title: "t", body: "b", link: "cgmi" }), Unreachable);
   });
 });
 
