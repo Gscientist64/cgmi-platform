@@ -11,6 +11,13 @@ import type { SmsSetup } from "./messages/provider.ts";
 import { messageRoutes } from "./messages/routes.ts";
 import { memberRoutes } from "./members/routes.ts";
 import { reportRoutes } from "./reports/routes.ts";
+import { careRoutes } from "./care/routes.ts";
+import { feedRoutes } from "./feed/routes.ts";
+import { moneyRoutes } from "./money/routes.ts";
+import type { NoticeSetup } from "./notices/provider.ts";
+import { noticeRoutes } from "./notices/routes.ts";
+import { placeRoutes } from "./places/routes.ts";
+import { teamRoutes } from "./team/routes.ts";
 
 const UNIT = `id, parent_id AS "parentId", level, name, churchapps_church_id AS "churchappsChurchId", active`;
 const ASSIGNMENT = `id, user_id AS "userId", unit_id AS "unitId", role, granted_at AS "grantedAt", revoked_at AS "revokedAt"`;
@@ -22,7 +29,7 @@ const unitChange = z.strictObject({ name: name.optional(), active: z.boolean().o
 const newAssignment = z.strictObject({ churchappsUserId: z.string().trim().min(1).max(64), displayName: name, unitId: uuid, role: z.enum(ROLES) });
 const auditQuery = z.object({ branchId: uuid.optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; allowedOrigins: string[]; /** Holds the time of the last good backup. */ backupFile?: string }) {
+export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; notices: NoticeSetup; /** ChurchApps can send invitations. */ mailReady?: boolean; allowedOrigins: string[]; /** Holds the time of the last good backup. */ backupFile?: string }) {
   const { pool } = options;
   const app = express();
   app.disable("x-powered-by");
@@ -138,6 +145,12 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(firstTimerRoutes(pool));
   app.use(reportRoutes(pool));
   app.use(messageRoutes(pool, options.churchAppsUrl, options.sms));
+  app.use(feedRoutes(pool));
+  app.use(careRoutes(pool));
+  app.use(placeRoutes(pool));
+  app.use(moneyRoutes(pool));
+  app.use(noticeRoutes(pool, options.notices));
+  app.use(teamRoutes(pool, options.churchAppsUrl, !!options.mailReady));
 
   app.use(() => { throw new HttpError(404, "Not found."); });
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
@@ -145,7 +158,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
     if (err instanceof HttpError) res.status(err.status).json({ error: err.message });
     else if (err instanceof z.ZodError) res.status(400).json({ error: "Please check the form.", fields: err.issues.map((i) => ({ field: i.path.join("."), message: i.message })) });
     else if (code === "23505") res.status(409).json({ error: "This already exists." });
-    else if (code === "23514" || code === "23503") res.status(400).json({ error: "This does not fit the branch structure." });
+    else if (code === "23514" || code === "23503") res.status(400).json({ error: "This does not fit. Check it and try again." });
     else if ((err as { type?: string }).type?.startsWith("entity.")) res.status(400).json({ error: "The request could not be read." });
     else { console.error("Unexpected error", err instanceof Error ? err.stack : "unknown"); res.status(500).json({ error: "Something went wrong. Please try again." }); }
   });

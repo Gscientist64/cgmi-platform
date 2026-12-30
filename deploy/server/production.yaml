@@ -54,6 +54,15 @@ services:
       BULKSMS_GATEWAY: ${BULKSMS_GATEWAY:-}
       SMS_PRICE_KOBO: ${SMS_PRICE_KOBO:-}
       SMS_DAILY_LIMIT_KOBO: ${SMS_DAILY_LIMIT_KOBO:-}
+      MESSAGING_CHANNELS: ${MESSAGING_CHANNELS:-}
+      MAIL_SYSTEM: ${MAIL_SYSTEM:-}
+      PUBLIC_URL: ${PUBLIC_URL}
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      EMAIL_DAILY_LIMIT: ${EMAIL_DAILY_LIMIT:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     volumes: ["keys:/keys:ro", "./status:/status:ro"]
     networks: [front, data]
     depends_on:

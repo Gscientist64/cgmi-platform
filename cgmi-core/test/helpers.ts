@@ -7,6 +7,7 @@ import { createApp } from "../src/app.ts";
 import { required } from "../src/config.ts";
 import { ConsoleProvider, type SmsSetup } from "../src/messages/provider.ts";
 import { migrate } from "../src/migrate.ts";
+import { ConsoleEmail, ConsolePush, type NoticeSetup } from "../src/notices/provider.ts";
 
 export const SECRET = "test-secret-that-is-long-enough-0123456789";
 export const key = new TextEncoder().encode(SECRET);
@@ -17,7 +18,7 @@ export const token = (id: string, claims: object = {}, exp: string | number = "1
 export const noon = () => new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date()) + "T12:00:00+01:00");
 export const testSms = (o: Partial<SmsSetup> = {}): SmsSetup => ({ provider: new ConsoleProvider(), from: "CGMI", priceKobo: 649, dailyLimitKobo: 1_000_000, testNumbers: null, now: noon, ...o });
 
-export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(), backupFile?: string) {
+export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(), backupFile?: string, notices: NoticeSetup = { email: new ConsoleEmail(), push: new ConsolePush(), emailsPerDay: 300 }) {
   const ownerUrl = required("MIGRATION_DATABASE_URL"), name = "cgmi_test_" + randomBytes(5).toString("hex");
   const admin = new pg.Client({ connectionString: ownerUrl });
   await admin.connect();
@@ -26,7 +27,7 @@ export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(
   await migrate(at(ownerUrl));
   const owner = new pg.Pool({ connectionString: at(ownerUrl), max: 2 });
   const pool = new pg.Pool({ connectionString: at(required("DATABASE_URL")), max: 5 });
-  const server = createApp({ pool, jwtSecret: SECRET, churchAppsUrl, sms, backupFile, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
+  const server = createApp({ pool, jwtSecret: SECRET, churchAppsUrl, sms, notices, backupFile, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 

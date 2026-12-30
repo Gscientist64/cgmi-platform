@@ -3,10 +3,11 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { decodeJwt } from "jose";
 
-interface P { id: string; name: { first: string; last: string; display?: string }; householdId: string; householdRole?: string; importKey?: string; birthDate?: string; membershipStatus?: string; smsOptedOut?: boolean; contactInfo?: { mobilePhone?: string } }
+interface P { id: string; name: { first: string; last: string; display?: string }; householdId: string; householdRole?: string; importKey?: string; birthDate?: string; membershipStatus?: string; smsOptedOut?: boolean; contactInfo?: { mobilePhone?: string; email?: string } }
+interface Church { people: P[]; batches: Map<string, string[]>; groups: { id: string; name: string; members: string[] }[]; accounts: { id: string; email: string }[]; roles: { id: string; name: string; members: { id: string; userId: string }[] }[] }
 export async function fakeChurchApps() {
-  const churches = new Map<string, { people: P[]; batches: Map<string, string[]>; groups: { id: string; name: string; members: string[] }[] }>();
-  const church = (id: string) => { if (!churches.has(id)) churches.set(id, { people: [], batches: new Map(), groups: [] }); return churches.get(id)!; };
+  const churches = new Map<string, Church>();
+  const church = (id: string) => { if (!churches.has(id)) churches.set(id, { people: [], batches: new Map(), groups: [], accounts: [], roles: [{ id: "full", name: "Domain Admins", members: [] }, { id: "plain", name: "All Members", members: [] }] }); return churches.get(id)!; };
   const state = { failAfterSaves: Infinity, loseAnswer: false, delayMs: 0, saves: 0 };
   let n = 0;
   const server = createServer(async (req, res) => {
@@ -19,6 +20,11 @@ export async function fakeChurchApps() {
     if (req.method === "GET" && url === "/membership/people") return send(200, c.people);
     if (req.method === "GET" && url === "/membership/groups") return send(200, c.groups);
     if (req.method === "GET" && url.startsWith("/membership/groupmembers?")) return send(200, (c.groups.find((g) => url.endsWith("=" + g.id))?.members ?? []).map((personId) => ({ personId })));
+    if (req.method === "GET" && url.startsWith("/membership/roles/church/")) return send(200, c.roles.map(({ id, name }) => ({ id, name })));
+    if (req.method === "GET" && url.startsWith("/membership/rolemembers/roles/")) return send(200, c.roles.find((r) => url.endsWith("/" + r.id))!.members);
+    if (req.method === "DELETE") { for (const r of c.roles) r.members = r.members.filter((m) => !url.endsWith("/" + m.id)); return send(200, []); }
+    if (url === "/membership/rolemembers") { for (const m of body) c.roles.find((r) => r.id === m.roleId)!.members.push({ id: "member" + ++n, userId: m.userId }); return send(200, body); }
+    if (url === "/membership/users/loadOrCreate") { const old = c.accounts.find((a) => a.email === body.userEmail); if (old) return send(200, { id: old.id, isNewUser: false }); const a = { id: "account" + ++n, email: body.userEmail }; c.accounts.push(a); return send(200, { ...a, isNewUser: true }); }
     if (req.method === "GET") return send(200, c.people.find((p) => url.endsWith("/" + p.id)) ?? {});
     if (url === "/membership/batches") { const id = "batch" + ++n; c.batches.set(id, []); return send(200, { id }); }
     if (url.endsWith("/complete")) return send(200, {});

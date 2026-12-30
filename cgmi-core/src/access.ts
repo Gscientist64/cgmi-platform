@@ -21,11 +21,25 @@ export const CAN = {
   readReports: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   /** All branches the user oversees, side by side. */
   readDashboard: ["HQ_ADMIN", "REGIONAL_OVERSEER"],
-  readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"]
+  readAudit: ["HQ_ADMIN", "BRANCH_PASTOR"],
+  /** Announcements, events and sermons. Everyone reads; these write. */
+  publish: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  /** The prayer requests they may read are decided by each request, not here. */
+  usePrayer: ["BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"],
+  approveTestimonies: ["BRANCH_PASTOR", "BRANCH_ADMIN"],
+  manageBranchDetails: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
+  readMoney: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER"],
+  askExpense: ["BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER"],
+  /** Never their own. Also needed to take back an entry and to close the books. */
+  approveMoney: ["BRANCH_PASTOR", "BRANCH_ADMIN"],
+  recordMoney: ["BRANCH_ADMIN", "FINANCE_OFFICER"],
+  setBudget: ["BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER"],
+  /** Which roles each may give is in src/team/routes.ts. */
+  manageTeam: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"]
 } satisfies Record<string, Role[]>;
 
 export interface CurrentUser { id: string; displayName: string; roles: { role: Role; unitId: string; unitName: string }[] }
-declare module "express-serve-static-core" { interface Request { user: CurrentUser; /** Only for passing the user's own login on to ChurchApps. */ churchApps: { token: string; churchId: string } } }
+declare module "express-serve-static-core" { interface Request { user: CurrentUser; /** Only for passing the user's own login on to ChurchApps. */ churchApps: { token: string; churchId: string; email: string } } }
 
 export class HttpError extends Error {
   status: number;
@@ -37,13 +51,13 @@ export class HttpError extends Error {
  * Our own data needs a branch token, which lasts an hour. "main" also accepts the 2-day main sign-in, which ChurchApps uses for choosing a branch.
  * That one has no type and no permissions. The token given halfway through two-step sign-in looks like it, but names a purpose.
  */
-export async function readLogin(authorization: string | undefined, jwtSecret: string, accept: "branch" | "main" = "branch"): Promise<{ token: string; id: string; churchId: string }> {
+export async function readLogin(authorization: string | undefined, jwtSecret: string, accept: "branch" | "main" = "branch"): Promise<{ token: string; id: string; churchId: string; email: string }> {
   const token = /^Bearer (\S+)$/.exec(authorization ?? "")?.[1];
   if (!token) throw new HttpError(401, "Please sign in.");
   try {
     const { payload } = await jwtVerify(token, new TextEncoder().encode(jwtSecret), { algorithms: ["HS256"], requiredClaims: ["exp"] });
     const main = accept === "main" && ["tokenType", "churchId", "permissions", "purpose"].every((c) => payload[c] === undefined) && typeof payload.email === "string";
-    if ((payload.tokenType === "session" || main) && typeof payload.id === "string" && payload.id) return { token, id: payload.id, churchId: typeof payload.churchId === "string" ? payload.churchId : "" };
+    if ((payload.tokenType === "session" || main) && typeof payload.id === "string" && payload.id) return { token, id: payload.id, churchId: typeof payload.churchId === "string" ? payload.churchId : "", email: typeof payload.email === "string" ? payload.email : "" };
   } catch { /* handled below */ }
   throw new HttpError(401, "Please sign in again.");
 }
@@ -58,7 +72,7 @@ export function authenticate(pool: pg.Pool, jwtSecret: string) {
        WHERE u.churchapps_user_id = $1 AND NOT u.disabled ORDER BY ra.granted_at`, [login.id]);
     if (!rows[0]) throw new HttpError(403, "You have not been given access yet. Ask your HQ admin.");
     req.user = { id: rows[0].id, displayName: rows[0].display_name, roles: rows.map((r) => ({ role: r.role, unitId: r.unit_id, unitName: r.unit_name })) };
-    req.churchApps = { token: login.token, churchId: login.churchId };
+    req.churchApps = { token: login.token, churchId: login.churchId, email: login.email };
     next();
   };
 }
@@ -84,4 +98,13 @@ export async function requireOpenBranch(...args: Parameters<typeof requireBranch
   const unit = await requireBranch(...args);
   if (!unit.active) throw new HttpError(409, "This branch is closed.");
   return unit;
+}
+
+/** The same for any level: HQ, a country, a region or a branch. */
+export async function requireOpenUnit(pool: pg.Pool, user: CurrentUser, unitId: string, roles: Role[]): Promise<{ level: string; name: string }> {
+  const { rows } = await pool.query("SELECT active, level, name FROM units WHERE id = $1 AND id IN (SELECT allowed_units($2, $3))", [unitId, user.id, CAN.readUnits]);
+  if (!rows[0]) throw new HttpError(404, "Not found.");
+  if (!(await mayIn(pool, user, unitId, roles))) throw new HttpError(403, "You are not allowed to do this.");
+  if (!rows[0].active) throw new HttpError(409, "This branch is closed.");
+  return rows[0];
 }

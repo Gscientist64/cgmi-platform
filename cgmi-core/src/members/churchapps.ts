@@ -3,7 +3,7 @@ import type pg from "pg";
 import { z } from "zod";
 import { HttpError, requireOpenBranch, type Role } from "../access.ts";
 
-export interface CaPerson { id: string; name?: { first?: string; last?: string; display?: string }; contactInfo?: { homePhone?: string; mobilePhone?: string; workPhone?: string }; birthDate?: string; householdId?: string; householdRole?: string; membershipStatus?: string; smsOptedOut?: boolean; importKey?: string }
+export interface CaPerson { id: string; name?: { first?: string; last?: string; display?: string }; contactInfo?: { homePhone?: string; mobilePhone?: string; workPhone?: string; email?: string }; birthDate?: string; householdId?: string; householdRole?: string; membershipStatus?: string; smsOptedOut?: boolean; importKey?: string }
 
 /** Calls ChurchApps with the user's own login, so its permissions apply as well as ours. */
 export class ChurchApps {
@@ -27,6 +27,13 @@ export class ChurchApps {
   groups() { return this.#call<{ id: string; name?: string }[]>("GET", "/membership/groups", undefined, undefined, "see groups"); }
   groupMembers(groupId: string) { return this.#call<{ personId?: string }[]>("GET", "/membership/groupmembers?groupId=" + encodeURIComponent(groupId), undefined, undefined, "see group members"); }
   async person(id: string) { const p = await this.#call<Partial<CaPerson>>("GET", "/membership/people/" + encodeURIComponent(id)); return p?.id === id ? (p as CaPerson) : null; }
+  addPerson(person: object) { return this.#call("POST", "/membership/people", [person]); }
+  account(userEmail: string, firstName: string, lastName: string) { return this.#call<{ id: string; isNewUser?: boolean }>("POST", "/membership/users/loadOrCreate", { userEmail, firstName, lastName }); }
+  invite(email: string, personName: string) { return this.#call("POST", "/membership/users/sendInviteEmail", { email, personName, contextName: "CGMI", churchName: "" }); }
+  roles(churchId: string) { return this.#call<{ id: string; name?: string }[]>("GET", "/membership/roles/church/" + encodeURIComponent(churchId), undefined, undefined, "manage roles"); }
+  roleMembers(roleId: string) { return this.#call<{ id: string; userId?: string }[]>("GET", "/membership/rolemembers/roles/" + encodeURIComponent(roleId), undefined, undefined, "manage roles"); }
+  addToRole(roleId: string, userId: string) { return this.#call("POST", "/membership/rolemembers", [{ roleId, userId }], undefined, "manage roles"); }
+  removeFromRole(id: string) { return this.#call("DELETE", "/membership/rolemembers/" + encodeURIComponent(id), undefined, undefined, "manage roles"); }
   async startBatch(label: string) { return (await this.#call<{ id: string }>("POST", "/membership/batches", { label, source: "cgmi-core" })).id; }
   finishBatch(id: string) { return this.#call("POST", `/membership/batches/${id}/complete`, {}); }
   undoBatch(id: string) { return this.#call<{ status: string }>("POST", `/membership/batches/${id}/undo`, {}); }

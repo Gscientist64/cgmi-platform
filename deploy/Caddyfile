@@ -10,7 +10,7 @@
 		X-Content-Type-Options nosniff
 		X-Frame-Options DENY
 		Referrer-Policy same-origin
-		Permissions-Policy "geolocation=(), microphone=(), payment=()"
+		Permissions-Policy "geolocation=(self), microphone=(), payment=()"
 		-Server
 	}
 

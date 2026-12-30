@@ -9,3 +9,6 @@ export const WORDING = {
   SMS: "I agree to receive SMS messages from my church. I can stop them at any time.",
   WHATSAPP: "I agree to receive WhatsApp messages from my church. I can stop them at any time."
 };
+export const EMAIL_WORDING = "DRAFT-1: I agree to receive church notices by email. I can turn this off at any time.";
+export const PUSH_WORDING = "DRAFT-1: I agree to receive church notices as pop-ups on this device. I can turn this off at any time.";
+export const TESTIMONY_WORDING = "DRAFT-1: I agree that my church may show this testimony to everyone in my branch who uses the app, after a church leader has read it. I can take it back at any time.";
