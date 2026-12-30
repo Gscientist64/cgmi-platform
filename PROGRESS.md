@@ -73,7 +73,19 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 - **Cloudflare's free temporary link:** connected, but the address was never published, in five tries. Try again another day, or use a tunnel with our own domain name.
 - The owner chose to rent no server until the church agrees.
 
+## New look: done (30/12/2026)
+
+Church leaders who saw the screens said they looked poor and unfriendly.
+
+- New design in the colours of the church's logo: icons, cards, simple charts, a bottom menu on phones and a side menu on computers.
+- The home page greets the person and shows their own figures. Headcounts can be tapped in with plus and minus. First-timers are cards, and adding one opens its own form.
+- Rules did not change: permissions, consent questions, unsent entries and the cost check before sending work as before. They were checked in a browser at phone width as usher, pastor and HQ.
+- No new dependency.
+- **Still to do:** a real phone. The other ChurchApps screens (People, Plans) only got the new header colour and logo.
+
 ## Known gaps
+
+- When a build and the demo run together on this laptop, memory runs out and pages become slow. Do not build during a presentation.
 
 - With very long delays, opening a page takes about 19 seconds, because ChurchApps makes many small requests one after another when it starts.
 - Half-typed entries are not encrypted on the phone.

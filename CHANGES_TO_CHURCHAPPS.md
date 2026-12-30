@@ -38,6 +38,13 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **10. Half-typed forms.** New files `draft.ts` and `DraftNotice.tsx` in `src/cgmi/`, used by the headcount and first-timer forms.
 
+**11. CGMI look.** The CGMI pages have their own frame, colours and menus, and people land on them after signing in.
+- New files in `src/cgmi/`: `Shell.tsx` (frame and menus), `ui.tsx` (cards, tiles, charts), `colors.ts`, `Brand.tsx`, `SignInPanel.tsx`. To change the app's colours, edit `colors.ts`.
+- `src/Authenticated.tsx`: the CGMI routes use the new frame, and `/` opens `/cgmi`. The ChurchApps dashboard is at `/dashboard`.
+- `src/Login.tsx`: CGMI panel instead of the ChurchApps one. Hides Register (our server refuses it), the ChurchApps footer links and its support button.
+- `src/components/Header.tsx`: the Dashboard link. `src/helpers/Themes.ts`: the header colour of the ChurchApps screens.
+- `index.html` and `public/`: name, app icons and logo pictures, made from `CGMI Logo.jpg`.
+
 **Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 
 **Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.

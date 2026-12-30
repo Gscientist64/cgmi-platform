@@ -57,6 +57,7 @@ for (const [i, [place, region, size]] of places.entries()) {
       people.push({ ...a, does: role === "BRANCH_PASTOR" ? "Pastor of CGMI Benin Central" : "Usher and follow-up worker, CGMI Benin Central" });
     }
   }
+  await call("POST", at + "/sms-settings", token, { contactPhone: phone() });
   const states = ["JOINED", "VISITED", "JOINED", "NO_ANSWER", "VISITED", "CONTACTED", null];
   for (const [k, status] of states.entries()) {
     const id = randomUUID();

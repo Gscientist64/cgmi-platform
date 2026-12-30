@@ -25,6 +25,12 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 
 First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 
+## Before a presentation
+
+1. Close Power BI, spare Chrome tabs and anything else heavy. The laptop runs short of memory.
+2. Run `.\demo start`, then sign in once as each person, so the pages are already loaded.
+3. For the phone view on the laptop: in Edge or Chrome press F12, then Ctrl+Shift+M, and choose a phone.
+
 ## Ten-minute script
 
 1. **Usher, on a phone:** open Headcount and enter today's special service. Save.
@@ -32,6 +38,6 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 3. **Usher, optional:** turn off the phone's connection, enter a headcount, and show that it waits. Turn the connection on again and it is sent.
 4. **Pastor:** open First-timers, give the new visitor to the usher, and show who has not been contacted yet.
 5. **Pastor:** open Weekly report. Compare with the week before.
-6. **Pastor:** open CGMI. Only Benin Central is there.
-7. **HQ:** open CGMI. Every branch is there. Open All branches for the totals side by side.
+6. **Pastor:** open Home. Only Benin Central is there.
+7. **HQ:** open Home. Every branch is compared there. Open All branches for the totals side by side.
 8. **HQ:** open Messages. Show the number of people and the cost before anything is sent.
