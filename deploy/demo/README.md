@@ -16,7 +16,7 @@ cd C:\cgmi_3\deploy\demo
 Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (demo)** after signing in.
 
 - The address is different every time, and works only while the laptop is on and connected.
-- The link comes from **Pinggy**, or from localhost.run if Pinggy fails. To choose the second one: `.\demo link localhost.run`. Both are free and need no account. Cloudflare's free links did not work here on 30/12/2026.
+- The link comes from **Pinggy**, or from localhost.run if Pinggy fails. To choose the second one: `.\demo link localhost.run`. Both are free and need no account. localhost.run was too slow to open the app on 30/12/2026, so count on Pinggy only. Cloudflare's free links did not work here on 30/12/2026.
 - A free Pinggy link **closes after 60 minutes**. Its first page is a caution that also shows this laptop's internet address: tap **Enter site**. Send the link only to people trying the demo.
 - These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
