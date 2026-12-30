@@ -39,6 +39,8 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 
 How it finds the address: the laptop leaves it on ntfy.sh, a free notice service, under a long random name kept in `run\app-topic.txt` and inside the APK. Only the address is sent. The app accepts only Pinggy and localhost.run addresses from there. `demo link` does not leave a notice: paste that address by hand.
 
+**Version 3 or later is needed.** In version 2, Pinggy sent its caution page in place of the app's own files, so the phone stayed on "Your connection is slow". Version 3 gives its own name with every request and gets the real files. A phone browser works too, after tapping **Enter site**.
+
 Downloads do not work in it. Over a USB cable with port forwarding, use `localhost:8095` as the address.
 
 To build it again, in Git Bash in this folder, raising the number at the end each time:
@@ -46,7 +48,7 @@ To build it again, in Git Bash in this folder, raising the number at the end eac
 ```bash
 export MSYS_NO_PATHCONV=1
 docker build -t cgmi-android-build - < android/Dockerfile
-docker run --rm --network none -v "$(cygpath -m android):/app:ro" -v "$(cygpath -m run):/out" cgmi-android-build sh /app/build.sh 2
+docker run --rm --network none -v "$(cygpath -m android):/app:ro" -v "$(cygpath -m run):/out" cgmi-android-build sh /app/build.sh 3
 ```
 
 `run\android-key.jks` signs the app. If it is lost, uninstall the old app before installing a new one.

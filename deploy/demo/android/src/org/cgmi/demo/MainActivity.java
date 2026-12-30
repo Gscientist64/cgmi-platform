@@ -162,6 +162,9 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
         s.setSupportMultipleWindows(false);
+        // Pinggy answers anything that looks like a browser with its caution page, even in place of the app's own files.
+        // A name of our own on every request gets the real files.
+        s.setUserAgentString("CGMI-Demo-App/3 Android");
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         w.setWebViewClient(new WebViewClient() {
             @Override

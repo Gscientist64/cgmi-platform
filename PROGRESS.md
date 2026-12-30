@@ -67,11 +67,13 @@ Measured in a phone-sized browser with a slowed processor, at 400 kbps:
 - 157 tests pass. The leak test passes through the front door.
 - **Not tested:** a real server, HTTPS with a real domain, the nightly timer, start-up after a real restart, email, and backups with a real amount of data.
 
-## Demo for the church: works on the laptop, internet link does not (30/12/2026)
+## Demo for the church: works on the laptop and through a Pinggy link (30/12/2026)
 
 - `deploy/demo`: an invented church with three branches, start, stop and reset commands, and a ten-minute script. HQ admin, pastor and usher sign-ins were checked in a browser at phone width.
 - **Internet link:** works through Pinggy. The spare, localhost.run, connects but was too slow to open the app. Sign-in, home and headcount were checked through it in a browser at phone width. Cloudflare's free link never worked here.
-- **Android test app** (`deploy/demo/android`), asked for by the owner and outside MVP_PLAN.md. A window around the web app, for the demo only. It finds the current link by itself. `start-demo.cmd` starts everything with one double-click and renews the link; tested, except starting Docker Desktop from closed. Built and signed, not yet run on a phone.
+- **Android test app** (`deploy/demo/android`), asked for by the owner and outside MVP_PLAN.md. A window around the web app, for the demo only. It finds the current link by itself. `start-demo.cmd` starts everything with one double-click and renews the link; tested, except starting Docker Desktop from closed. Built and signed.
+- **Phone stuck on "Your connection is slow":** version 2 got Pinggy's caution page in place of the app's script files. Fixed in version 3. Checked through a real Pinggy link in a phone-sized browser using the new app's name: signed in after 15 seconds, while the old behaviour got stuck again. Version 3 has **not yet been run on a real phone**.
+- **The main demo now runs the nine additions** (release 20261230-c3384fb) with new data and passwords. All six sign-ins were checked on the laptop. The old release's settings are in `deploy/demo/run/old-version`.
 - The owner chose to rent no server until the church agrees.
 
 ## New look: done (30/12/2026)
