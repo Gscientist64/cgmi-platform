@@ -227,4 +227,5 @@ Also found:
 - **Adults only.** Everyone confirms once that they are 18 or older. Their own ChurchApps record is checked then, and a child is refused and cannot be found by leaders. A record without a birth date rests on the person's word.
 - **Notices never hold names or words,** and only one is sent until the chat is read. The audit log holds that a chat was opened, declined or closed, not what was said.
 - **Messages cannot be edited or deleted.** Whoever runs the server can still read the database, so the wording says "in the app". How long to keep chats is a question for the lawyer.
+- **Ticks:** one is sent, two are delivered, two in blue are read. Delivered means the other person's app has fetched the news of it, which it does within 30 seconds while open. A pop-up on a closed app does not count, because Firebase does not tell us.
 - **New messages are fetched every 4 seconds** while a chat is open. No new service to run.

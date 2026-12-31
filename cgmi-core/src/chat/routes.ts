@@ -52,6 +52,12 @@ async function lockChat(db: Db, p: Pair): Promise<Chat> {
   return (await db.query("SELECT id, status, low_id, low_seen, high_seen FROM chats WHERE branch_id = $1 AND low_id = least($2::uuid,$3::uuid) AND high_id = greatest($2::uuid,$3::uuid) FOR UPDATE", [p.branchId, p.me, p.other])).rows[0];
 }
 const seenBy = (c: Chat, userId: string) => Number(c.low_id === userId ? c.low_seen : c.high_seen);
+/** Their app has fetched what is new, so the sender gets two ticks. Only for people who agreed and still belong to the branch; writes only when there is something new. */
+const markDelivered = (pool: pg.Pool, userId: string) => pool.query(`INSERT INTO chat_deliveries (chat_id, branch_id, user_id, seq)
+  SELECT c.id, c.branch_id, $1, l.seq FROM chats c JOIN chat_people p ON p.user_id = $1 AND p.agreed_at IS NOT NULL
+    CROSS JOIN LATERAL (SELECT max(m.seq) AS seq FROM chat_messages m WHERE m.chat_id = c.id AND m.sender_id <> $1) l LEFT JOIN chat_deliveries d ON d.chat_id = c.id AND d.user_id = $1
+  WHERE $1 IN (c.low_id, c.high_id) AND l.seq > coalesce(d.seq, 0) AND EXISTS (SELECT 1 FROM role_assignments ra WHERE ra.user_id = $1 AND ra.unit_id = c.branch_id AND ra.revoked_at IS NULL)
+  ON CONFLICT (chat_id, user_id) DO UPDATE SET seq = greatest(chat_deliveries.seq, excluded.seq)`, [userId]);
 /** Never the name or the words: phones show notices on a locked screen, and Google can read those sent to the Android app. */
 const tell = (db: Db, p: Pair, title: string, body: string) => notify(db, { unitId: p.branchId, userIds: [p.other], title, body, link: "cgmi/chat", by: p.me });
 
@@ -70,12 +76,14 @@ export function chatRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
     if (!mine.length) throw new HttpError(403, "You are not allowed to do this.");
     const own = (await pool.query("SELECT agreed_at IS NOT NULL AS agreed, under18_at IS NOT NULL AS child FROM chat_people WHERE user_id = $1", [me])).rows[0];
     if (!own?.agreed) { res.json({ agreed: false, under18: !!own?.child, wording: CHAT_WORDING, people: [] }); return; }
+    await markDelivered(pool, me);
     const { rows } = await pool.query(`SELECT u.id, u.display_name AS name, r.roles, coalesce(c.status, 'NONE') AS status, l.sent_at AS "lastAt", left(l.body, 80) AS last, l.sender_id = $3 AS "lastMine",
+        CASE WHEN l.sender_id = $3 THEN CASE WHEN l.seq <= CASE WHEN c.low_id = $3 THEN c.high_seen ELSE c.low_seen END THEN 'READ' WHEN l.seq <= (SELECT d.seq FROM chat_deliveries d WHERE d.chat_id = c.id AND d.user_id = u.id) THEN 'DELIVERED' ELSE 'SENT' END END AS "lastTick",
         (SELECT count(*)::int FROM chat_messages m WHERE m.chat_id = c.id AND m.sender_id <> $3 AND m.seq > CASE WHEN c.low_id = $3 THEN c.low_seen ELSE c.high_seen END) AS unread,
         q.note, q.asked_at AS "askedAt"
       FROM (${ROLES_HERE}) r JOIN users u ON u.id = r.user_id LEFT JOIN chat_people p ON p.user_id = u.id
       LEFT JOIN chats c ON c.branch_id = $1 AND c.low_id = least(u.id, $3::uuid) AND c.high_id = greatest(u.id, $3::uuid)
-      LEFT JOIN LATERAL (SELECT body, sent_at, sender_id FROM chat_messages m WHERE m.chat_id = c.id ORDER BY seq DESC LIMIT 1) l ON true
+      LEFT JOIN LATERAL (SELECT seq, body, sent_at, sender_id FROM chat_messages m WHERE m.chat_id = c.id ORDER BY seq DESC LIMIT 1) l ON true
       LEFT JOIN chat_requests q ON q.chat_id = c.id AND q.decided_at IS NULL
       WHERE u.id <> $3 AND p.under18_at IS NULL ORDER BY greatest(l.sent_at, q.asked_at) DESC NULLS LAST, u.display_name`, [branchId, CAN.useChat, me]);
     res.json({ agreed: true, people: rows.flatMap(({ roles, ...r }) => {
@@ -86,6 +94,7 @@ export function chatRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
 
   /** For the mark on the chat button: people with something new, and requests waiting for this pastor. */
   router.get("/chat/unread", async (req, res) => {
+    await markDelivered(pool, req.user.id);
     const { rows } = await pool.query(`SELECT count(*)::int AS n FROM chats c JOIN chat_people p ON p.user_id = $1 AND p.agreed_at IS NOT NULL
       WHERE $1 IN (c.low_id, c.high_id) AND EXISTS (SELECT 1 FROM role_assignments ra WHERE ra.user_id = $1 AND ra.unit_id = c.branch_id AND ra.revoked_at IS NULL)
         AND EXISTS (SELECT 1 FROM role_assignments ra JOIN users u ON u.id = ra.user_id WHERE ra.user_id = CASE WHEN c.low_id = $1 THEN c.high_id ELSE c.low_id END AND ra.unit_id = c.branch_id AND ra.revoked_at IS NULL AND NOT u.disabled)
@@ -113,8 +122,9 @@ export function chatRoutes(pool: pg.Pool, churchAppsUrl: string): Router {
     const rows = c ? (await pool.query(`SELECT seq, id, body, sent_at AS "sentAt", sender_id = $2 AS mine FROM chat_messages WHERE chat_id = $1 AND ($3::bigint IS NULL OR seq > $3) AND ($4::bigint IS NULL OR seq < $4) ORDER BY CASE WHEN $3::bigint IS NULL THEN -seq ELSE seq END LIMIT ${PAGE}`, [c.id, p.me, q.after ?? null, q.before ?? null])).rows : [];
     const messages = rows.map((m) => ({ ...m, seq: Number(m.seq) })).sort((a, b) => a.seq - b.seq), newest = messages.at(-1)?.seq ?? 0;
     if (c && newest > seenBy(c, p.me)) await pool.query("UPDATE chats SET low_seen = CASE WHEN low_id = $2 THEN greatest(low_seen, $3) ELSE low_seen END, high_seen = CASE WHEN high_id = $2 THEN greatest(high_seen, $3) ELSE high_seen END WHERE id = $1", [c.id, p.me, newest]);
+    const seen = c ? seenBy(c, p.other) : 0, reached = c ? Number((await pool.query("SELECT seq FROM chat_deliveries WHERE chat_id = $1 AND user_id = $2", [c.id, p.other])).rows[0]?.seq ?? 0) : 0;
     const request = c ? (await pool.query(`SELECT note, asked_at AS "askedAt" FROM chat_requests WHERE chat_id = $1 AND decided_at IS NULL`, [c.id])).rows[0] ?? null : null;
-    res.json({ name: p.name, way: p.way, status, mayWrite: mayWrite(p.way, status), request, seen: c ? seenBy(c, p.other) : 0, messages, more: q.after === undefined && rows.length === PAGE });
+    res.json({ name: p.name, way: p.way, status, mayWrite: mayWrite(p.way, status), request, seen, delivered: Math.max(seen, reached), messages, more: q.after === undefined && rows.length === PAGE });
   });
 
   router.post("/branches/:branchId/chat/:userId/messages", async (req, res) => {

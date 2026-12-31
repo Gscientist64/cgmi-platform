@@ -48,6 +48,16 @@ describe("member and church admin", () => {
   it("one notice until it is read, without names or words", async () => {
     await read("admin", "member"); const old = (await notices("admin")).length; await write("member", "admin", "SECRET one"); await write("member", "admin", "SECRET two"); const now = await notices("admin"); assert.equal(now.length, old + 1); assert.ok(!JSON.stringify(now).match(/SECRET|Invented/));
   });
+  it("ticks: sent, delivered when their app fetches it, read when they open the chat", async () => {
+    const tick = async () => { const r = (await read("member", "admin")).body, m = r.messages.at(-1), row = (await t.call("GET", A, j.member)).body.people.find((p: any) => p.id === ids.admin).lastTick; assert.equal(m.mine, true); const state = m.seq <= r.seen ? "READ" : m.seq <= r.delivered ? "DELIVERED" : "SENT"; assert.equal(row, state); return state; };
+    await write("member", "admin", "Tick"); assert.equal(await tick(), "SENT"); await t.call("GET", "/chat/unread", j.pastor); assert.equal(await tick(), "SENT", "someone else's app");
+    await t.call("GET", "/chat/unread", j.admin); assert.equal(await tick(), "DELIVERED"); await read("admin", "member"); assert.equal(await tick(), "READ");
+    await write("member", "admin", "Tock"); assert.equal(await tick(), "SENT"); await t.call("GET", A, j.admin); assert.equal(await tick(), "DELIVERED"); await read("admin", "member");
+  });
+  it("nothing counts as delivered to someone who has not agreed to chat", async () => {
+    await write("admin", "admin2", "Hello"); await t.owner.query("UPDATE chat_people SET agreed_at = NULL, wording = NULL WHERE user_id = $1", [ids.admin2]); await t.call("GET", "/chat/unread", j.admin2); assert.equal((await read("admin", "admin2")).body.delivered, 0);
+    await t.call("POST", A + "/agree", j.admin2, { adult: true }); await t.call("GET", "/chat/unread", j.admin2); assert.ok((await read("admin", "admin2")).body.delivered > 0);
+  });
   it("an admin writes to the pastor and any member without asking", async () => { for (const to of ["pastor", "member2", "finance"]) assert.equal((await write("admin", to)).status, 201); assert.equal((await ask("admin")).status, 409); });
 });
 

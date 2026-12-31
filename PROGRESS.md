@@ -171,6 +171,7 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 ## Chat (31/12/2026)
 
 - **Built:** members chat with the church admin directly, and with the pastor after a request. The pastor approves, declines and closes. Admins write to the pastor or any member directly.
-- 235 tests pass, including other branches, HQ, members writing to each other, children, and people who lost their role. One test found that a leader could write to someone outside the branch by using their id. Fixed before release.
+- Messages show ticks: sent, delivered and read.
+- 237 tests pass, including other branches, HQ, members writing to each other, children, and people who lost their role. One test found that a leader could write to someone outside the branch by using their id. Fixed before release.
 - **Known gaps:** no pictures or voice notes, no blocking or reporting of a person, and no group chat. Members need a sign-in with a role at the branch. The wording people agree to is a draft.
 - **Not checked:** on a real phone.

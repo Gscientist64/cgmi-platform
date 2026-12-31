@@ -3648,13 +3648,15 @@ index 0000000..50a9e20
 +};
 diff --git a/src/cgmi/ChatPage.tsx b/src/cgmi/ChatPage.tsx
 new file mode 100644
-index 0000000..6dfe52d
+index 0000000..54dcd3b
 --- /dev/null
 +++ b/src/cgmi/ChatPage.tsx
-@@ -0,0 +1,184 @@
+@@ -0,0 +1,189 @@
 +import React from "react";
 +import { Alert, Badge, Box, Button, ButtonBase, Chip, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
 +import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import DoneAllRounded from "@mui/icons-material/DoneAllRounded";
++import DoneRounded from "@mui/icons-material/DoneRounded";
 +import ForumRounded from "@mui/icons-material/ForumRounded";
 +import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
 +import SearchRounded from "@mui/icons-material/SearchRounded";
@@ -3671,13 +3673,17 @@ index 0000000..6dfe52d
 +import { Card, color, Empty, Failed, PersonAvatar, Waiting } from "./ui";
 +
 +type Way = "DIRECT" | "ASK" | "DECIDE";
-+interface Person { id: string; name: string; role: keyof typeof text.ui.roles; way: Way; status: string; last: string | null; lastAt: string | null; lastMine: boolean; unread: number; note: string | null; askedAt: string | null }
++type Tick = "SENT" | "DELIVERED" | "READ";
++interface Person { id: string; name: string; role: keyof typeof text.ui.roles; way: Way; status: string; last: string | null; lastAt: string | null; lastMine: boolean; lastTick: Tick | null; unread: number; note: string | null; askedAt: string | null }
 +interface List { agreed: boolean; under18?: boolean; wording?: string; people: Person[] }
 +interface Message { seq: number; id: string; body: string; sentAt: string; mine: boolean }
-+interface Talk { name: string; way: Way; status: string; mayWrite: boolean; request: { note: string; askedAt: string } | null; seen: number; messages: Message[]; more: boolean }
++interface Talk { name: string; way: Way; status: string; mayWrite: boolean; request: { note: string; askedAt: string } | null; seen: number; delivered: number; messages: Message[]; more: boolean }
 +
 +const zone = "Africa/Lagos", dayOf = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: zone });
 +const when = (iso: string) => { const d = new Date(iso), time = d.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }); return dayOf(d) === dayOf(new Date()) ? time : dayOf(d) + " " + time; };
++
++/** One tick: sent. Two: their app has it. Two in blue: they opened the chat. Also named, for people who cannot see the colour. */
++const Ticks: React.FC<{ tick: Tick }> = ({ tick }) => { const I = tick === "SENT" ? DoneRounded : DoneAllRounded; return <I role="img" aria-label={t.ticks[tick]} titleAccess={t.ticks[tick]} sx={{ fontSize: 17, ml: 0.5, verticalAlign: "text-bottom", color: tick === "READ" ? "#0B6BCB" : "#6B7A72" }} />; };
 +
 +const Agree: React.FC<{ branchId: string; list: List; refresh: () => Promise<unknown> }> = ({ branchId, list, refresh }) => {
 +  const { busy, notice, run } = useWork();
@@ -3727,7 +3733,7 @@ index 0000000..6dfe52d
 +                <PersonAvatar name={p.name} />
 +                <Box sx={{ flex: 1, minWidth: 0 }}>
 +                  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}><Typography noWrap sx={{ fontWeight: p.unread ? 800 : 600 }}>{p.name}</Typography><Typography sx={{ color: "text.secondary", fontSize: 12, flex: "none", alignSelf: "center" }}>{p.lastAt && when(p.lastAt)}</Typography></Box>
-+                  <Typography noWrap sx={{ color: p.unread ? "text.primary" : "text.secondary", fontSize: 14, fontWeight: p.unread ? 700 : 400 }}>{p.last ? (p.lastMine ? t.you : "") + p.last : text.ui.roles[p.role]}</Typography>
++                  <Typography noWrap sx={{ color: p.unread ? "text.primary" : "text.secondary", fontSize: 14, fontWeight: p.unread ? 700 : 400 }}>{p.lastTick && <Box component="span" sx={{ mr: 0.5 }}><Ticks tick={p.lastTick} /></Box>}{p.last ? (p.lastMine ? t.you : "") + p.last : text.ui.roles[p.role]}</Typography>
 +                  {state && <Chip size="small" variant="outlined" label={state} sx={{ mt: 0.5 }} />}
 +                </Box>
 +                <Badge badgeContent={p.unread} color="error" sx={{ mr: 1.5 }} />
@@ -3790,7 +3796,6 @@ index 0000000..6dfe52d
 +    void run(async () => { await cgmiPost(path + "/messages", { id: unsure.current.id, body }); unsure.current = { body: "", id: "" }; clear(); await load(); });
 +  };
 +  const earlier = () => void older.run(async () => { const got = await cgmiGet<Talk>(path + "?before=" + talk.messages[0].seq); setTalk((now) => now && { ...now, more: got.more, messages: [...got.messages, ...now.messages] }); });
-+  const mineSeen = talk.messages.filter((m) => m.mine && m.seq <= talk.seen).at(-1)?.seq;
 +  return (
 +    <>
 +      <Card icon={ForumRounded} title={talk.name} action={talk.way === "DECIDE" && talk.status === "OPEN" ? <Button color="error" onClick={() => setClosing(true)}>{t.close}</Button> : undefined}>
@@ -3802,7 +3807,7 @@ index 0000000..6dfe52d
 +          {talk.messages.map((m) => (
 +            <Box key={m.seq} sx={{ alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "85%", px: 1.75, py: 1, borderRadius: m.mine ? "16px 16px 4px 16px" : "16px 16px 16px 4px", bgcolor: m.mine ? color.brandSoft : color.canvas }}>
 +              <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.body}</Typography>
-+              <Typography sx={{ fontSize: 12, color: "text.secondary", textAlign: "right" }}>{when(m.sentAt)}{m.seq === mineSeen ? " · " + t.seen : ""}</Typography>
++              <Typography sx={{ fontSize: 12, color: "text.secondary", textAlign: "right" }}>{when(m.sentAt)}{m.mine && <Ticks tick={m.seq <= talk.seen ? "READ" : m.seq <= talk.delivered ? "DELIVERED" : "SENT"} />}</Typography>
 +            </Box>
 +          ))}
 +        </Box>
@@ -5936,7 +5941,7 @@ index 0000000..ca2d769
 +};
 diff --git a/src/cgmi/Shell.tsx b/src/cgmi/Shell.tsx
 new file mode 100755
-index 0000000..215acce
+index 0000000..aa44eef
 --- /dev/null
 +++ b/src/cgmi/Shell.tsx
 @@ -0,0 +1,137 @@
@@ -6007,7 +6012,7 @@ index 0000000..215acce
 +};
 +
 +const ChatButton: React.FC = () => {
-+  const { data } = useQuery<{ unread: number }, Error>({ queryKey: ["cgmi-chat-unread"], queryFn: () => cgmiGet("/chat/unread"), retry: false, refetchInterval: 60000 }), n = data?.unread || 0;
++  const { data } = useQuery<{ unread: number }, Error>({ queryKey: ["cgmi-chat-unread"], queryFn: () => cgmiGet("/chat/unread"), retry: false, refetchInterval: 30000 }), n = data?.unread || 0;
 +  return <IconButton component={Link} to="/cgmi/chat" aria-label={chat.unread(n)} sx={{ width: 44, height: 44 }}><Badge badgeContent={n} color="error" max={99}><ForumRounded /></Badge></IconButton>;
 +};
 +
@@ -6837,7 +6842,7 @@ index 0000000..bbd9f67
 +};
 diff --git a/src/cgmi/textChat.ts b/src/cgmi/textChat.ts
 new file mode 100644
-index 0000000..ba41d8a
+index 0000000..903d82e
 --- /dev/null
 +++ b/src/cgmi/textChat.ts
 @@ -0,0 +1,37 @@
@@ -6875,7 +6880,7 @@ index 0000000..ba41d8a
 +  send: "Send",
 +  empty: "No messages yet.",
 +  earlier: "Show earlier messages",
-+  seen: "Seen",
++  ticks: { SENT: "Sent", DELIVERED: "Delivered", READ: "Read" },
 +  offline: "No connection. New messages will appear when it is back."
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
