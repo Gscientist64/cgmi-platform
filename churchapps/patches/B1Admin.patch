@@ -45,6 +45,18 @@ index 68e7390..197a4f3
      <script type="module" src="/src/index.tsx"></script>
    </body>
  </html>
+diff --git a/package.json b/package.json
+index 8ad3170..34bf0b6 100644
+--- a/package.json
++++ b/package.json
+@@ -18,6 +18,7 @@
+     "dayjs": "^1.11.20",
+     "dompurify": "^3.4.12",
+     "jszip": "^3.10.1",
++    "leaflet": "1.9.4",
+     "mui-tel-input": "^9.0.1",
+     "qrcode.react": "^4.2.0",
+     "react": "^19.2.6",
 diff --git a/public/apple-touch-icon.png b/public/apple-touch-icon.png
 old mode 100644
 new mode 100755
@@ -3856,22 +3868,24 @@ index 0000000..0399fd9
 +};
 diff --git a/src/cgmi/FinderPage.tsx b/src/cgmi/FinderPage.tsx
 new file mode 100755
-index 0000000..6cda91d
+index 0000000..ce8c239
 --- /dev/null
 +++ b/src/cgmi/FinderPage.tsx
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,132 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
 +import CallRounded from "@mui/icons-material/CallRounded";
 +import ChurchRounded from "@mui/icons-material/ChurchRounded";
 +import DirectionsRounded from "@mui/icons-material/DirectionsRounded";
 +import EditLocationAltRounded from "@mui/icons-material/EditLocationAltRounded";
++import MapRounded from "@mui/icons-material/MapRounded";
 +import MyLocationRounded from "@mui/icons-material/MyLocationRounded";
 +import SearchRounded from "@mui/icons-material/SearchRounded";
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
 +import { BranchPage, PageHead } from "./BranchPage";
 +import { cgmiGet, cgmiPost } from "./cgmiApi";
 +import { problem, Said, useWork } from "./forms";
++import { MapView } from "./MapView";
 +import { CHURCH, distance, type Fix, position, readSpot, ROUGH, type Spot, USELESS } from "./position";
 +import { useMe } from "./Shell";
 +import { text } from "./text";
@@ -3887,7 +3901,7 @@ index 0000000..6cda91d
 +
 +const Find: React.FC = () => {
 +  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/branch-finder"), retry: false });
-+  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">("");
++  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">(""), [map, setMap] = React.useState(false);
 +  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch (e) { setMe(null); setState((e as Error).message === "denied" ? "denied" : "failed"); } };
 +  const from = me && me.metres <= USELESS ? me : null, rough = !!from && from.metres > ROUGH;
 +  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
@@ -3898,10 +3912,12 @@ index 0000000..6cda91d
 +      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 1 }}>
 +        <TextField sx={{ flex: "1 1 240px" }} label={t.search} value={q} onChange={(e) => setQ(e.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
 +        <Button size="large" variant="outlined" startIcon={<MyLocationRounded />} disabled={state === "busy"} onClick={() => void near()}>{state === "busy" ? t.nearBusy : t.near}</Button>
++        <Button size="large" variant="outlined" startIcon={<MapRounded />} aria-expanded={map} onClick={() => setMap(!map)}>{map ? t.mapHide : t.mapShow}</Button>
 +      </Box>
-+      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{t.nearHelp}</Typography>
++      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{map ? t.mapPrivacy : t.nearHelp}</Typography>
 +      {(state === "failed" || state === "denied") && <Alert severity="info" sx={{ mb: 2 }}>{state === "denied" ? t.nearDenied : t.nearFailed}</Alert>}
 +      {state === "" && me && <Alert severity={!from || rough ? "warning" : "success"} sx={{ mb: 2 }}>{!from ? t.nearUseless : rough ? t.nearRough(me.metres) : t.nearGood(me.metres)}</Alert>}
++      {map && <MapView me={from} pins={found.flatMap(({ b, km }) => { const spot = spotOf(b); return spot ? [{ ...spot, name: b.name, lines: [...(km === null ? [] : [t.away(km, rough)]), [b.address, b.city, b.state].join(", ")], link: mapLink(b) }] : []; })} />}
 +      {found.length === 0 && <Card><Empty icon={ChurchRounded}>{data.length ? t.none : t.noneListed}</Empty></Card>}
 +      <Box sx={{ display: "grid", gap: { md: 2 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
 +        {found.map(({ b, km }) => (
@@ -3941,12 +3957,13 @@ index 0000000..6cda91d
 +      setNotice({ severity: "success", message: text.saved });
 +    });
 +  };
-+  const [pin, setPin] = React.useState(""), [finding, setFinding] = React.useState(false);
++  const [pin, setPin] = React.useState(""), [finding, setFinding] = React.useState(false), [map, setMap] = React.useState(false);
 +  const here = async () => {
 +    setFinding(true); setNotice(null);
 +    try { const f = await position(); if (f.metres > CHURCH) setNotice(problem(t.hereRough(f.metres))); else change({ spot: { latitude: f.latitude, longitude: f.longitude } }); } catch (e) { setNotice(problem((e as Error).message === "denied" ? t.nearDenied : t.nearFailed)); }
 +    setFinding(false);
 +  };
++  const picked = React.useCallback((spot: Spot) => { setPin(""); setV((old) => ({ ...old, spot })); }, []);
 +  const typedPin = (typed: string) => { const spot = readSpot(typed); setPin(spot ? "" : typed); if (spot) change({ spot }); };
 +  const field = (key: "address" | "city" | "state" | "phone" | "services", label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => change({ [key]: e.target.value })} {...more} />;
 +  return (
@@ -3969,7 +3986,9 @@ index 0000000..6cda91d
 +          <TextField fullWidth margin="normal" label={t.pin} value={pin} error={!!pin.trim()} helperText={pin.trim() ? t.pinBad : t.pinHelp} onChange={(e) => typedPin(e.target.value)} />
 +        </Box>
 +      )}
-+      <Button type="submit" size="large" variant="contained" disabled={busy}>{busy ? text.saving : text.save}</Button>
++      <Button startIcon={<MapRounded />} aria-expanded={map} sx={{ mb: 1 }} onClick={() => setMap(!map)}>{map ? t.mapHide : t.mapPlace}</Button>
++      {map && <><Typography sx={{ color: "text.secondary", fontSize: 14, mb: 1 }}>{t.mapPlaceHelp}</Typography><MapView pins={v.spot ? [{ ...v.spot, name: t.mapTitle, lines: [] }] : []} onPick={picked} /></>}
++      <Box><Button type="submit" size="large" variant="contained" disabled={busy}>{busy ? text.saving : text.save}</Button></Box>
 +      <Said notice={notice} />
 +    </Box>
 +  );
@@ -4531,6 +4550,100 @@ index 0000000..c2d80d0
 +        </DialogActions>
 +      </Dialog>
 +    </Card>
++  );
++};
+diff --git a/src/cgmi/MapView.tsx b/src/cgmi/MapView.tsx
+new file mode 100644
+index 0000000..46e644c
+--- /dev/null
++++ b/src/cgmi/MapView.tsx
+@@ -0,0 +1,88 @@
++import React from "react";
++import { Alert, Box } from "@mui/material";
++import type { Group, LeafletMap, MapClick, Point } from "leaflet";
++import type { Fix, Spot } from "./position";
++import { life } from "./textLife";
++import { color } from "./ui";
++
++/** Map pictures come from OpenStreetMap's free service, for light use only. If this address changes, change img-src in deploy/Caddyfile too. */
++const TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
++const CREDIT = '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors';
++const NIGERIA: Point = [9.1, 8.7];
++/** Closer than this, a tap is exact enough to place a church. Before that, a tap zooms in. */
++const CLOSE = 17;
++const PIN = `<svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="${color.brand}" stroke="#fff" stroke-width="2"/><path d="M14.5 7h3v4h4v3h-4v9h-3v-9h-4v-3h4z" fill="#fff"/></svg>`;
++
++export interface Pin extends Spot { name: string; lines: string[]; link?: string }
++const at = (s: Spot): Point => [s.latitude, s.longitude];
++/** Built from text, never from HTML: branches type these words themselves. */
++const bubble = (pin: Pin) => {
++  const box = document.createElement("div"), title = document.createElement("strong");
++  title.textContent = pin.name; box.append(title);
++  for (const line of pin.lines) { const row = document.createElement("div"); row.textContent = line; box.append(row); }
++  if (pin.link) { const a = document.createElement("a"); a.href = pin.link; a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = life.finder.directions; a.className = "cgmi-directions"; box.append(a); }
++  return box;
++};
++
++/** A live map. Leaflet and the pictures are fetched only when this is shown. With onPick, tapping places a pin. */
++export const MapView: React.FC<{ pins: Pin[]; me?: Fix | null; onPick?: (spot: Spot) => void }> = ({ pins, me, onPick }) => {
++  const box = React.useRef<HTMLDivElement>(null), [ready, setReady] = React.useState<{ L: typeof import("leaflet"); map: LeafletMap; group: Group } | null>(null), [broken, setBroken] = React.useState(false);
++  React.useEffect(() => {
++    let map: LeafletMap | null = null, gone = false;
++    // Without a connection, a missing file makes the whole page reload, which would lose a half-filled form.
++    const load = navigator.onLine ? Promise.all([import("leaflet"), import("leaflet/dist/leaflet.css")]) : Promise.reject(new Error("offline"));
++    void load.then(([L]) => {
++      if (gone || !box.current) return;
++      map = L.map(box.current, { maxZoom: 19, minZoom: 2, zoomControl: false }).setView(NIGERIA, 5);
++      L.control.zoom({ position: "bottomleft" }).addTo(map);
++      map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
++      // Only our web address goes with each request, as the map service requires. The rest of the app sends none.
++      L.tileLayer(TILES, { maxZoom: 19, attribution: CREDIT, referrerPolicy: "origin" }).on("tileload", () => setBroken(false)).on("tileerror", () => setBroken(true)).addTo(map);
++      setReady({ L, map, group: L.layerGroup().addTo(map) });
++    }).catch(() => { if (!gone) setBroken(true); });
++    return () => { gone = true; map?.remove(); };
++  }, []);
++
++  const shown = JSON.stringify(pins), from = JSON.stringify(me ?? null);
++  React.useEffect(() => {
++    if (!ready) return;
++    const { L, group } = ready, mine = JSON.parse(from) as Fix | null;
++    group.clearLayers();
++    if (mine) {
++      L.circle(at(mine), { radius: mine.metres, color: "#257de0", weight: 1, fillOpacity: 0.12, interactive: false }).addTo(group);
++      L.circleMarker(at(mine), { radius: 8, color: "#fff", weight: 3, fillColor: "#257de0", fillOpacity: 1, interactive: false }).addTo(group);
++    }
++    for (const pin of JSON.parse(shown) as Pin[]) {
++      const m = L.marker(at(pin), { icon: L.divIcon({ html: PIN, className: "", iconSize: [32, 42], iconAnchor: [16, 41], popupAnchor: [0, -36] }), title: pin.name, alt: pin.name });
++      if (pin.lines.length) m.bindPopup(bubble(pin));
++      m.addTo(group);
++    }
++  }, [ready, shown, from]);
++
++  // Moves the view when the places change: to the person and the nearest branch, or to every branch. A pin being placed does not move it.
++  const placing = !!onPick;
++  React.useEffect(() => {
++    if (!ready) return;
++    const all = (JSON.parse(shown) as Pin[]).map(at), mine = JSON.parse(from) as Fix | null, points = mine ? [at(mine), ...all.slice(0, 1)] : all;
++    if (placing) { if (all[0] && ready.map.getZoom() < CLOSE) ready.map.setView(all[0], CLOSE); } else if (points.length) ready.map.fitBounds(points, { padding: [48, 48], maxZoom: 16 });
++  }, [ready, shown, from, placing]);
++
++  React.useEffect(() => {
++    if (!ready || !onPick) return undefined;
++    const { map } = ready;
++    const tapped = (e: MapClick) => {
++      const p = e.latlng.wrap();
++      if (map.getZoom() < CLOSE) map.setView([p.lat, p.lng], Math.min(CLOSE, map.getZoom() + 4)); else onPick({ latitude: p.lat, longitude: p.lng });
++    };
++    map.on("click", tapped);
++    return () => { map.off("click", tapped); };
++  }, [ready, onPick]);
++
++  return (
++    <Box sx={{ mb: 2 }}>
++      {broken && <Alert severity="info" sx={{ mb: 1 }}>{life.finder.mapFailed}</Alert>}
++      {/* isolation keeps the map's buttons under our own menus */}
++      <Box ref={box} role="region" aria-label={life.finder.mapLabel} sx={{ height: { xs: 320, md: 420 }, borderRadius: 3, border: "1px solid " + color.line, overflow: "hidden", position: "relative", zIndex: 0, isolation: "isolate", bgcolor: color.track, "& .leaflet-container, &.leaflet-container": { fontFamily: "inherit", fontSize: 14 }, "& .cgmi-directions": { display: "inline-block", mt: 1, py: 1, fontWeight: 700, color: color.brand } }} />
++    </Box>
 +  );
 +};
 diff --git a/src/cgmi/MembersPage.tsx b/src/cgmi/MembersPage.tsx
@@ -5831,6 +5944,29 @@ index 0000000..1e238d0
 +    </DialogActions>
 +  </Dialog>
 +);
+diff --git a/src/cgmi/leaflet.d.ts b/src/cgmi/leaflet.d.ts
+new file mode 100644
+index 0000000..61f972b
+--- /dev/null
++++ b/src/cgmi/leaflet.d.ts
+@@ -0,0 +1,17 @@
++/** The few parts of Leaflet that MapView uses. */
++declare module "leaflet" {
++  export type Point = [number, number];
++  export interface Layer { addTo(to: LeafletMap | Group): this; bindPopup(content: HTMLElement): this }
++  export interface Group extends Layer { clearLayers(): this }
++  export interface MapClick { latlng: { lat: number; lng: number; wrap(): { lat: number; lng: number } } }
++  export interface Tiles extends Layer { on(event: "tileload" | "tileerror", f: () => void): this }
++  export interface LeafletMap { attributionControl: { setPrefix(html: string): void }; remove(): void; getZoom(): number; setView(at: Point, zoom: number): this; fitBounds(points: Point[], options?: object): this; on(event: "click", f: (e: MapClick) => void): this; off(event: "click", f: (e: MapClick) => void): this }
++  export function map(at: HTMLElement, options?: object): LeafletMap;
++  export function tileLayer(url: string, options?: object): Tiles;
++  export function layerGroup(): Group;
++  export function marker(at: Point, options?: object): Layer;
++  export function circle(at: Point, options?: object): Layer;
++  export function circleMarker(at: Point, options?: object): Layer;
++  export const control: { zoom(options?: object): { addTo(to: LeafletMap): void } };
++  export function divIcon(options?: object): object;
++}
 diff --git a/src/cgmi/money.ts b/src/cgmi/money.ts
 new file mode 100755
 index 0000000..c2bd4e2
@@ -6187,10 +6323,10 @@ index 0000000..a7a2bac
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755
-index 0000000..4577e60
+index 0000000..8a76dce
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
-@@ -0,0 +1,192 @@
+@@ -0,0 +1,199 @@
 +/** Wording for church life: feed, sermons, prayer, testimonies, branch finder, notices and team. */
 +const length = (metres: number) => (metres < 1000 ? Math.max(10, Math.round(metres / 10) * 10) + " metres" : (metres / 1000).toFixed(metres < 10000 ? 1 : 0) + " km");
 +
@@ -6320,6 +6456,13 @@ index 0000000..4577e60
 +    nearUseless: "This device cannot tell where you are well enough to measure distances. Use a phone with Location on, or search by town.",
 +    noPosition: "Distance not known: this branch has no map position yet.",
 +    nearHelp: "Your position stays on this phone.",
++    mapShow: "Show map",
++    mapHide: "Hide map",
++    mapPrivacy: "We do not send or keep your position. OpenStreetMap, which provides the map, sees which area you look at and your internet address.",
++    mapLabel: "Map of branches",
++    mapFailed: "The map pictures are not loading. The list below still works.",
++    mapPlace: "Place it on a map",
++    mapPlaceHelp: "Tap near the church to zoom in. When you are close, tap the church itself to place the pin. Tap again to move it.",
 +    away: (km: number, rough: boolean) => (rough ? "About " : "") + (km < 1 && !rough ? length(km * 1000) : km < 10 && !rough ? km.toFixed(1) + " km" : Math.round(km) + " km") + " away in a straight line",
 +    directions: "Directions",
 +    none: "No branch matches your search.",
@@ -6841,3 +6984,29 @@ index 824d492..8b50515 100644
        primary: "#1765C1",
        primaryHover: "#12539F",
        primaryPressed: "#104786",
+diff --git a/yarn.lock b/yarn.lock
+index bbee431..548376d 100644
+--- a/yarn.lock
++++ b/yarn.lock
+@@ -2464,6 +2464,7 @@ __metadata:
+     eslint-plugin-unused-imports: "npm:^4.4.1"
+     globals: "npm:^17.6.0"
+     jszip: "npm:^3.10.1"
++    leaflet: "npm:1.9.4"
+     mui-tel-input: "npm:^9.0.1"
+     qrcode.react: "npm:^4.2.0"
+     react: "npm:^19.2.6"
+@@ -3598,6 +3599,13 @@ __metadata:
+   languageName: node
+   linkType: hard
+ 
++"leaflet@npm:1.9.4":
++  version: 1.9.4
++  resolution: "leaflet@npm:1.9.4"
++  checksum: 10c0/f639441dbb7eb9ae3fcd29ffd7d3508f6c6106892441634b0232fafb9ffb1588b05a8244ec7085de2c98b5ed703894df246898477836cfd0ce5b96d4717b5ca1
++  languageName: node
++  linkType: hard
++
+ "levn@npm:^0.4.1":
+   version: 0.4.1
+   resolution: "levn@npm:0.4.1"

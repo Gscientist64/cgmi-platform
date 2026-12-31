@@ -6,6 +6,8 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); cd "$1"; out="$2"
 REACT_APP_STAGE=selfhost VITE_BASE_PATH=/admin/ VITE_CGMI_CORE_URL=/cgmi-api NODE_OPTIONS=--max-old-space-size=3500 node_modules/.bin/vite build --outDir "$out" --emptyOutDir
 rm -rf "$out/images/b1admin-demo.gif" "$out/images/demo"
 cp -r "$here/fonts" "$out/fonts"
+# The build strips this notice out of the map code, and its licence asks for it to be kept.
+cp node_modules/leaflet/LICENSE "$out/leaflet-license.txt"
 # Compress once here, harder than a server could on every request.
 node - "$out" <<'JS'
 const fs = require("fs"), path = require("path"), z = require("zlib");

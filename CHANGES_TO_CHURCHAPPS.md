@@ -47,7 +47,8 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 **12. Church life, money and team pages (30/12/2026)**
 
-- New files in `src/cgmi/`: `FeedPage`, `SermonsPage`, `CarePages` (prayer and testimonies), `FinderPage` (with `position`), `NoticesPage`, `TeamPage`, `ExpensesPage`, `AccountsPage`, `RecordMoney`, and shared parts `Publish`, `forms`, `MoneyBits`, `money`, `push`. Wording is in `textLife.ts` and `textMoney.ts`.
+- `package.json` and `yarn.lock`: one new package, Leaflet 1.9.4 (BSD-2-Clause), for the map in the branch finder. It is downloaded only when the map is opened.
+- New files in `src/cgmi/`: `FeedPage`, `SermonsPage`, `CarePages` (prayer and testimonies), `FinderPage` (with `position` and `MapView`), `NoticesPage`, `TeamPage`, `ExpensesPage`, `AccountsPage`, `RecordMoney`, and shared parts `Publish`, `forms`, `MoneyBits`, `money`, `push`. Wording is in `textLife.ts` and `textMoney.ts`.
 - `src/Authenticated.tsx`: nine more CGMI routes. `Shell.tsx` groups the menu and shows a bell.
 - Pop-ups use ChurchApps' own `public/sw.js`, unchanged. A browser holds one subscription, so turning ours on replaces any made from the ChurchApps profile page.
 

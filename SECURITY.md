@@ -38,6 +38,7 @@ Reviewed on 29/12/2026, on the full production setup running on one computer wit
 - Passwords need only 6 characters, a ChurchApps rule. HQ admins must use two-step sign-in.
 - Two-step sign-in is each person's choice (Profile page). Nothing forces it yet.
 - Emails leave through an outside email service, which will see names and addresses.
+- Map pictures in the branch finder come from OpenStreetMap, only after someone taps **Show map**. It sees their internet address, our web address and the area on screen, never names. The page says so. Its free service is for light use: change to a paid or own map before every branch uses it.
 
 ## Not checked yet
 

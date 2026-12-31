@@ -144,3 +144,4 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - The Android test app (version 4) can now ask for location. Before, Near me could never work in it.
 - Checked in a phone-sized browser with invented positions: good, improving, rough, useless and refused, and changing a branch's position.
 - **Not checked:** a real phone's GPS, and version 4 on a real phone. Distances are straight lines, not by road. The demo branches are still invented places at city centres.
+- **Live map** from OpenStreetMap, free and without an account, using Leaflet (approved by the owner). Pins for branches, the person's own position after Near me, and tapping the map to place a church. About 44 KB plus map pictures, only when opened. The list works without it. Checked with real map pictures, with the map service blocked, and without a connection.
