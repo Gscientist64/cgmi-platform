@@ -92,7 +92,7 @@ for (const [i, at] of branches.entries()) {
   }
   for (const [code, amount] of [["4000", 26000000], ["4010", 10000000], ["4030", 5000000], ["5000", 5400000], ["5010", 600000], ["5020", 1800000], ["5030", 1500000], ["5050", 200000], ["5040", 2000000]]) await call("POST", at + "/budget", asks, { year: Number(year), account: code, amountKobo: naira(amount * size), was: null });
   const [city, state, address, latitude, longitude] = [["Benin City", "Edo", "1 Demo Road", 6.335, 5.6037], ["Ikeja", "Lagos", "1 Demo Avenue", 6.6018, 3.3515], ["Enugu", "Enugu", "1 Demo Street", 6.4584, 7.5464]][i];
-  await call("POST", at + "/place", token, { listed: true, address, city, state, phone: phone(), services: "Sundays 8:00 and 10:30\nWednesdays 18:00", latitude, longitude });
+  await call("POST", at + "/place", token, { listed: false, address, city, state, phone: phone(), services: "Sundays 8:00 and 10:30\nWednesdays 18:00", latitude, longitude });
 }
 for (const [who, code, amount, payee, what] of [["finance", "5060", 95000, "Demo Electrician", "Repair of the hall lights"], ["admin", "5080", 42000, "Sample Printers", "Programmes for New Year service"]]) await call("POST", home + "/expenses", as[who], { id: id(), spentOn: iso(day(1)), account: code, paidFrom: "1000", fund: "GENERAL", amountKobo: naira(amount), payee, description: what, receiptNo: null });
 

@@ -1,3 +1,4 @@
+import { churches } from "../src/places/directory.ts";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
@@ -117,10 +118,25 @@ describe("testimonies", () => {
 describe("branch finder", () => {
   const place = (o: object = {}) => ({ listed: true, address: "1 Demo Road", city: "Benin City", state: "Edo", phone: "0803 000 0001", services: "Sunday 9:00", latitude: 6.335, longitude: 5.6037, ...o });
   it("shows a branch in every branch only when it chose to be listed, and gives no ids", async () => {
-    const find = async () => (await t.call("GET", "/branch-finder", jwt.c)).body as any[];
+    const find = async () => ((await t.call("GET", "/branch-finder", jwt.c)).body as any[]).filter((x) => x.confirmed);
     assert.equal((await t.call("POST", A + "/place", jwt.BRANCH_ADMIN, place({ listed: false }))).status, 200); assert.equal((await find()).length, 0);
     await t.call("POST", A + "/place", jwt.BRANCH_ADMIN, place()); const [b] = await find(); assert.equal(b.name, "Branch A"); assert.equal(b.phone, "+2348030000001"); assert.ok(!JSON.stringify(b).includes(t.units.a));
     assert.equal((await t.call("GET", "/branch-finder")).status, 401);
+  });
+  it("adds churches from public maps, marked as not confirmed, until the branch lists itself there", async () => {
+    const all = async () => (await t.call("GET", "/branch-finder", jwt.MEMBER)).body as any[]; const known = churches.find((c) => c.position === "good")!;
+    const shows = (l: any[]) => l.some((x) => !x.confirmed && x.name === known.name && x.address === known.address);
+    const before = await all(); assert.ok(shows(before)); assert.ok(before.filter((x) => !x.confirmed).every((x) => x.phone === null && x.services === ""));
+    await t.call("POST", A + "/place", jwt.BRANCH_ADMIN, place({ latitude: known.latitude, longitude: known.longitude })); assert.ok(!shows(await all()));
+    await t.call("POST", A + "/place", jwt.BRANCH_ADMIN, place({ listed: false, latitude: known.latitude, longitude: known.longitude })); assert.ok(shows(await all()));
+  });
+  it("has only sound entries in the public list", () => {
+    assert.ok(churches.length > 100); assert.equal(new Set(churches.map((c) => c.name + c.address + c.city)).size, churches.length);
+    for (const c of churches) {
+      assert.equal(c.position === null, c.latitude === null, c.name); assert.equal(c.latitude === null, c.longitude === null, c.name); assert.ok(c.position || c.address, c.name);
+      if (c.latitude !== null) assert.ok(c.latitude > 4 && c.latitude < 14 && c.longitude! > 2.6 && c.longitude! < 14.7, c.name);
+      assert.ok(!/christ apostolic|grace of god/i.test(c.name), c.name);
+    }
   });
   it("only the branch's leaders and HQ change its details", async () => {
     for (const r of ["FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"]) assert.equal((await t.call("POST", A + "/place", jwt[r], place())).status, 403);

@@ -3868,10 +3868,10 @@ index 0000000..0399fd9
 +};
 diff --git a/src/cgmi/FinderPage.tsx b/src/cgmi/FinderPage.tsx
 new file mode 100755
-index 0000000..ce8c239
+index 0000000..9b187a2
 --- /dev/null
 +++ b/src/cgmi/FinderPage.tsx
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,141 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
 +import CallRounded from "@mui/icons-material/CallRounded";
@@ -3894,14 +3894,17 @@ index 0000000..ce8c239
 +
 +const t = life.finder;
 +interface Details { address: string; city: string; state: string; phone: string | null; services: string; latitude: number | null; longitude: number | null }
-+interface Listed extends Details { name: string }
++interface Listed extends Details { name: string; confirmed: boolean; position: "good" | "rough" | null }
++const PAGE = 20;
 +
 +const spotOf = (b: Details): Spot | null => (b.latitude !== null && b.longitude !== null ? { latitude: b.latitude, longitude: b.longitude } : null);
-+const mapLink = (b: Listed) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.latitude !== null ? b.latitude + "," + b.longitude : [b.name, b.address, b.city, b.state].join(", "));
++const where = (b: Listed) => [b.address, b.city, b.state].filter((x, i, all) => x && all.indexOf(x) === i).join(", ");
++/** Google knows many churches by name, so an unsure position is left out of the search. */
++const mapLink = (b: Listed) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.position === "good" ? b.latitude + "," + b.longitude : [b.name, where(b)].join(", "));
 +
 +const Find: React.FC = () => {
 +  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/branch-finder"), retry: false });
-+  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">(""), [map, setMap] = React.useState(false);
++  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">(""), [map, setMap] = React.useState(false), [shown, setShown] = React.useState(PAGE);
 +  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch (e) { setMe(null); setState((e as Error).message === "denied" ? "denied" : "failed"); } };
 +  const from = me && me.metres <= USELESS ? me : null, rough = !!from && from.metres > ROUGH;
 +  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
@@ -3910,25 +3913,29 @@ index 0000000..ce8c239
 +  return (
 +    <>
 +      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 1 }}>
-+        <TextField sx={{ flex: "1 1 240px" }} label={t.search} value={q} onChange={(e) => setQ(e.target.value)} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
++        <TextField sx={{ flex: "1 1 240px" }} label={t.search} value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
 +        <Button size="large" variant="outlined" startIcon={<MyLocationRounded />} disabled={state === "busy"} onClick={() => void near()}>{state === "busy" ? t.nearBusy : t.near}</Button>
 +        <Button size="large" variant="outlined" startIcon={<MapRounded />} aria-expanded={map} onClick={() => setMap(!map)}>{map ? t.mapHide : t.mapShow}</Button>
 +      </Box>
 +      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{map ? t.mapPrivacy : t.nearHelp}</Typography>
 +      {(state === "failed" || state === "denied") && <Alert severity="info" sx={{ mb: 2 }}>{state === "denied" ? t.nearDenied : t.nearFailed}</Alert>}
 +      {state === "" && me && <Alert severity={!from || rough ? "warning" : "success"} sx={{ mb: 2 }}>{!from ? t.nearUseless : rough ? t.nearRough(me.metres) : t.nearGood(me.metres)}</Alert>}
-+      {map && <MapView me={from} pins={found.flatMap(({ b, km }) => { const spot = spotOf(b); return spot ? [{ ...spot, name: b.name, lines: [...(km === null ? [] : [t.away(km, rough)]), [b.address, b.city, b.state].join(", ")], link: mapLink(b) }] : []; })} />}
++      {map && <MapView me={from} pins={found.flatMap(({ b, km }) => { const spot = spotOf(b); return spot ? [{ ...spot, name: b.name, rough: b.position === "rough", lines: [...(km === null ? [] : [t.away(km, rough || b.position === "rough")]), where(b), ...(b.position === "rough" ? [t.roughPlace] : [])], link: mapLink(b) }] : []; })} />}
++      {map && found.some(({ b }) => b.position === "rough") && <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{t.pinColours}</Typography>}
++      {found.length > 0 && <Typography role="status" sx={{ fontWeight: 600, mb: 1 }}>{t.count(found.length)}</Typography>}
++      {found.some(({ b }) => !b.confirmed) && <Alert severity="info" sx={{ mb: 2 }}>{t.unconfirmed}</Alert>}
 +      {found.length === 0 && <Card><Empty icon={ChurchRounded}>{data.length ? t.none : t.noneListed}</Empty></Card>}
 +      <Box sx={{ display: "grid", gap: { md: 2 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
-+        {found.map(({ b, km }) => (
-+          <Card key={b.name + b.address}>
++        {found.slice(0, shown).map(({ b, km }) => (
++          <Card key={b.name + b.address + b.city}>
 +            <Box component="article" sx={{ display: "flex", gap: 2 }}>
 +              <IconBadge icon={ChurchRounded} />
 +              <Box sx={{ flex: 1, minWidth: 0 }}>
 +                <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3 }}>{b.name}</Typography>
-+                {km !== null && <Typography sx={{ color: color.brand, fontWeight: 600, fontSize: 14 }}>{t.away(km, rough)}</Typography>}
++                {km !== null && <Typography sx={{ color: color.brand, fontWeight: 600, fontSize: 14 }}>{t.away(km, rough || b.position === "rough")}</Typography>}
 +                {from && km === null && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.noPosition}</Typography>}
-+                <Typography>{b.address}, {b.city}, {b.state}</Typography>
++                <Typography>{where(b)}</Typography>
++                {b.confirmed ? <Typography sx={{ color: color.brand, fontSize: 14 }}>{t.confirmed}</Typography> : b.position === "rough" && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.roughPlace}</Typography>}
 +                {b.services && <Typography sx={{ whiteSpace: "pre-wrap", color: "text.secondary", fontSize: 14, mt: 0.5 }}>{b.services}</Typography>}
 +                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
 +                  <Button variant="contained" component="a" target="_blank" rel="noopener noreferrer" href={mapLink(b)} startIcon={<DirectionsRounded />}>{t.directions}</Button>
@@ -3939,6 +3946,8 @@ index 0000000..ce8c239
 +          </Card>
 +        ))}
 +      </Box>
++      {found.length > shown && <Button fullWidth size="large" variant="outlined" sx={{ mt: 2 }} onClick={() => setShown(shown + PAGE)}>{t.more(found.length - shown)}</Button>}
++      <Typography sx={{ color: "text.secondary", fontSize: 12, mt: 2 }}>{t.credit}</Typography>
 +    </>
 +  );
 +};
@@ -4554,10 +4563,10 @@ index 0000000..c2d80d0
 +};
 diff --git a/src/cgmi/MapView.tsx b/src/cgmi/MapView.tsx
 new file mode 100644
-index 0000000..46e644c
+index 0000000..d6b8b83
 --- /dev/null
 +++ b/src/cgmi/MapView.tsx
-@@ -0,0 +1,88 @@
+@@ -0,0 +1,89 @@
 +import React from "react";
 +import { Alert, Box } from "@mui/material";
 +import type { Group, LeafletMap, MapClick, Point } from "leaflet";
@@ -4571,9 +4580,10 @@ index 0000000..46e644c
 +const NIGERIA: Point = [9.1, 8.7];
 +/** Closer than this, a tap is exact enough to place a church. Before that, a tap zooms in. */
 +const CLOSE = 17;
-+const PIN = `<svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="${color.brand}" stroke="#fff" stroke-width="2"/><path d="M14.5 7h3v4h4v3h-4v9h-3v-9h-4v-3h4z" fill="#fff"/></svg>`;
++const pinPicture = (fill: string, cross: string) => `<svg viewBox="0 0 32 42" width="32" height="42" aria-hidden="true"><path d="M16 1C7.7 1 1 7.6 1 15.8 1 27 16 41 16 41s15-14 15-25.2C31 7.6 24.3 1 16 1z" fill="${fill}" stroke="#fff" stroke-width="2"/><path d="M14.5 7h3v4h4v3h-4v9h-3v-9h-4v-3h4z" fill="${cross}"/></svg>`;
++const PIN = pinPicture(color.brand, "#fff"), ROUGH_PIN = pinPicture(color.gold, color.deep);
 +
-+export interface Pin extends Spot { name: string; lines: string[]; link?: string }
++export interface Pin extends Spot { name: string; lines: string[]; link?: string; rough?: boolean }
 +const at = (s: Spot): Point => [s.latitude, s.longitude];
 +/** Built from text, never from HTML: branches type these words themselves. */
 +const bubble = (pin: Pin) => {
@@ -4613,7 +4623,7 @@ index 0000000..46e644c
 +      L.circleMarker(at(mine), { radius: 8, color: "#fff", weight: 3, fillColor: "#257de0", fillOpacity: 1, interactive: false }).addTo(group);
 +    }
 +    for (const pin of JSON.parse(shown) as Pin[]) {
-+      const m = L.marker(at(pin), { icon: L.divIcon({ html: PIN, className: "", iconSize: [32, 42], iconAnchor: [16, 41], popupAnchor: [0, -36] }), title: pin.name, alt: pin.name });
++      const m = L.marker(at(pin), { icon: L.divIcon({ html: pin.rough ? ROUGH_PIN : PIN, className: "", iconSize: [32, 42], iconAnchor: [16, 41], popupAnchor: [0, -36] }), title: pin.name, alt: pin.name });
 +      if (pin.lines.length) m.bindPopup(bubble(pin));
 +      m.addTo(group);
 +    }
@@ -6323,10 +6333,10 @@ index 0000000..a7a2bac
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755
-index 0000000..8a76dce
+index 0000000..984c972
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
-@@ -0,0 +1,199 @@
+@@ -0,0 +1,206 @@
 +/** Wording for church life: feed, sermons, prayer, testimonies, branch finder, notices and team. */
 +const length = (metres: number) => (metres < 1000 ? Math.max(10, Math.round(metres / 10) * 10) + " metres" : (metres / 1000).toFixed(metres < 10000 ? 1 : 0) + " km");
 +
@@ -6454,7 +6464,14 @@ index 0000000..8a76dce
 +    nearGood: (metres: number) => "Found you, to within about " + length(metres) + ".",
 +    nearRough: (metres: number) => "This device knows only roughly where you are, to within about " + length(metres) + ". Distances are a guide. Turn on precise Location and tap Near me again.",
 +    nearUseless: "This device cannot tell where you are well enough to measure distances. Use a phone with Location on, or search by town.",
-+    noPosition: "Distance not known: this branch has no map position yet.",
++    noPosition: "Distance not known: we have only the address.",
++    count: (n: number) => n + (n === 1 ? " church" : " churches"),
++    more: (n: number) => "Show more (" + n + " left)",
++    confirmed: "Details confirmed by this branch",
++    unconfirmed: "Most of these churches come from public maps and are not confirmed by CGMI yet. Check before you travel.",
++    pinColours: "Green pin: known place. Yellow pin: approximate place.",
++    roughPlace: "Place on the map is approximate",
++    credit: "Churches from public maps: Overture Maps Foundation and © OpenStreetMap contributors.",
 +    nearHelp: "Your position stays on this phone.",
 +    mapShow: "Show map",
 +    mapHide: "Hide map",

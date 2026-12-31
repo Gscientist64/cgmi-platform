@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CAN, HttpError, mayIn, requireBranch, requireOpenBranch } from "../access.ts";
 import { audit, transaction } from "../db.ts";
 import { normalPhone } from "../members/check.ts";
+import { unlisted } from "./directory.ts";
 
 const PLACE = `listed, address, city, state, phone, services, latitude::float8 AS latitude, longitude::float8 AS longitude`;
 const details = z.strictObject({
@@ -13,10 +14,10 @@ const details = z.strictObject({
 
 export function placeRoutes(pool: pg.Pool): Router {
   const router = express.Router();
-  /** For anyone signed in, in every branch: only branches that chose to be listed, only these details, and no ids. */
+  /** For anyone signed in, in every branch: branches that chose to be listed, only these details, and no ids. Then churches from public maps, marked as not confirmed. */
   router.get("/branch-finder", async (_req, res) => {
     const { rows } = await pool.query(`SELECT u.name, ${PLACE.replace("listed, ", "")} FROM branch_places p JOIN units u ON u.id = p.branch_id WHERE p.listed AND u.active ORDER BY p.state, p.city, u.name`);
-    res.json(rows);
+    res.json([...rows.map((b) => ({ ...b, confirmed: true, position: b.latitude === null ? null : "good" })), ...unlisted(rows).map((c) => ({ ...c, phone: null, services: "", confirmed: false }))]);
   });
   router.get("/branches/:branchId/place", async (req, res) => {
     const branchId = z.uuid().parse(req.params.branchId);

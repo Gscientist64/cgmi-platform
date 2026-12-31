@@ -55,3 +55,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ```
+
+## Church locations
+
+`cgmi-core/src/places/churches.json` is made from Overture Maps Foundation places data (CDLA Permissive 2.0) and OpenStreetMap (© OpenStreetMap contributors, Open Database License: https://www.openstreetmap.org/copyright). See `tools/churches/README.md`.
