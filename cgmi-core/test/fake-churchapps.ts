@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 import { decodeJwt } from "jose";
 
 interface P { id: string; name: { first: string; last: string; display?: string }; householdId: string; householdRole?: string; importKey?: string; birthDate?: string; membershipStatus?: string; smsOptedOut?: boolean; contactInfo?: { mobilePhone?: string; email?: string } }
-interface Church { people: P[]; batches: Map<string, string[]>; groups: { id: string; name: string; members: string[] }[]; accounts: { id: string; email: string }[]; roles: { id: string; name: string; members: { id: string; userId: string }[] }[] }
+interface Church { people: P[]; batches: Map<string, string[]>; groups: { id: string; name: string; members: string[] }[]; accounts: { id: string; email: string; personId?: string }[]; roles: { id: string; name: string; members: { id: string; userId: string }[] }[] }
 export async function fakeChurchApps() {
   const churches = new Map<string, Church>();
   const church = (id: string) => { if (!churches.has(id)) churches.set(id, { people: [], batches: new Map(), groups: [], accounts: [], roles: [{ id: "full", name: "Domain Admins", members: [] }, { id: "plain", name: "All Members", members: [] }] }); return churches.get(id)!; };
@@ -22,6 +22,8 @@ export async function fakeChurchApps() {
     if (req.method === "GET" && url.startsWith("/membership/groupmembers?")) return send(200, (c.groups.find((g) => url.endsWith("=" + g.id))?.members ?? []).map((personId) => ({ personId })));
     if (req.method === "GET" && url.startsWith("/membership/roles/church/")) return send(200, c.roles.map(({ id, name }) => ({ id, name })));
     if (req.method === "GET" && url.startsWith("/membership/rolemembers/roles/")) return send(200, c.roles.find((r) => url.endsWith("/" + r.id))!.members);
+    if (url.startsWith("/membership/userchurch/personid/")) { const a = c.accounts.find((x) => x.personId && url.endsWith("/" + x.personId)); return send(200, a ? { email: a.email } : null); }
+    if (url.startsWith("/membership/userchurch?userId=")) { const a = c.accounts.find((x) => url.endsWith("=" + x.id))!; a.personId ??= body.personId; return send(200, {}); }
     if (req.method === "DELETE") { for (const r of c.roles) r.members = r.members.filter((m) => !url.endsWith("/" + m.id)); return send(200, []); }
     if (url === "/membership/rolemembers") { for (const m of body) c.roles.find((r) => r.id === m.roleId)!.members.push({ id: "member" + ++n, userId: m.userId }); return send(200, body); }
     if (url === "/membership/users/loadOrCreate") { const old = c.accounts.find((a) => a.email === body.userEmail); if (old) return send(200, { id: old.id, isNewUser: false }); const a = { id: "account" + ++n, email: body.userEmail }; c.accounts.push(a); return send(200, { ...a, isNewUser: true }); }

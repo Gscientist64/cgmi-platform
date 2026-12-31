@@ -27,8 +27,11 @@ export class ChurchApps {
   groups() { return this.#call<{ id: string; name?: string }[]>("GET", "/membership/groups", undefined, undefined, "see groups"); }
   groupMembers(groupId: string) { return this.#call<{ personId?: string }[]>("GET", "/membership/groupmembers?groupId=" + encodeURIComponent(groupId), undefined, undefined, "see group members"); }
   async person(id: string) { const p = await this.#call<Partial<CaPerson>>("GET", "/membership/people/" + encodeURIComponent(id)); return p?.id === id ? (p as CaPerson) : null; }
-  addPerson(person: object) { return this.#call("POST", "/membership/people", [person]); }
+  addPerson(person: object) { return this.#call<CaPerson[]>("POST", "/membership/people", [person]); }
   account(userEmail: string, firstName: string, lastName: string) { return this.#call<{ id: string; isNewUser?: boolean }>("POST", "/membership/users/loadOrCreate", { userEmail, firstName, lastName }); }
+  /** The sign-in already tied to this person, if any. */
+  signInOf(personId: string) { return this.#call<{ email?: string } | null>("GET", "/membership/userchurch/personid/" + encodeURIComponent(personId)); }
+  linkPerson(userId: string, personId: string) { return this.#call("POST", "/membership/userchurch?userId=" + encodeURIComponent(userId), { personId }); }
   invite(email: string, personName: string) { return this.#call("POST", "/membership/users/sendInviteEmail", { email, personName, contextName: "CGMI", churchName: "" }); }
   roles(churchId: string) { return this.#call<{ id: string; name?: string }[]>("GET", "/membership/roles/church/" + encodeURIComponent(churchId), undefined, undefined, "manage roles"); }
   roleMembers(roleId: string) { return this.#call<{ id: string; userId?: string }[]>("GET", "/membership/rolemembers/roles/" + encodeURIComponent(roleId), undefined, undefined, "manage roles"); }

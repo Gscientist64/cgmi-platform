@@ -20,6 +20,8 @@ import { appMessageRoutes } from "./notices/app-messages.ts";
 import { noticeRoutes } from "./notices/routes.ts";
 import { phonebookRoutes } from "./phonebooks/routes.ts";
 import { placeRoutes } from "./places/routes.ts";
+import { pinRoutes, signInRoutes } from "./signin/routes.ts";
+import { joinRoutes, publicRoutes } from "./joining/routes.ts";
 import { teamRoutes } from "./team/routes.ts";
 
 const UNIT = `id, parent_id AS "parentId", level, name, churchapps_church_id AS "churchappsChurchId", active`;
@@ -46,6 +48,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.get("/health", async (_req, res) => { await pool.query("SELECT 1"); res.json({ ok: true }); });
   app.get("/status", status(pool, options.churchAppsUrl, options.backupFile));
   app.get("/gate", gate(pool, options.jwtSecret)); // for the web server only, which does not pass this address on from outside
+  app.use(signInRoutes(pool, options.jwtSecret));
+  app.use(publicRoutes(pool, options.jwtSecret));
 
   app.use(authenticate(pool, options.jwtSecret));
   app.use(/^\/branches\/[^/]+\/member-imports/, express.json({ limit: "1mb" })); // files of up to 1,000 members
@@ -157,6 +161,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(moneyRoutes(pool));
   app.use(noticeRoutes(pool, options.notices));
   app.use(teamRoutes(pool, options.churchAppsUrl, !!options.mailReady));
+  app.use(joinRoutes(pool, options.churchAppsUrl));
+  app.use(pinRoutes(pool, options.jwtSecret));
 
   app.use(() => { throw new HttpError(404, "Not found."); });
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

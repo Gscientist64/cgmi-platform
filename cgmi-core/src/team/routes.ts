@@ -1,9 +1,9 @@
-import express, { type Router } from "express";
+import express, { type Request, type Router } from "express";
 import type pg from "pg";
 import { z } from "zod";
 import { CAN, type CurrentUser, HttpError, mayIn, requireBranch, type Role } from "../access.ts";
 import { audit, transaction } from "../db.ts";
-import { openInChurchApps } from "../members/churchapps.ts";
+import { type ChurchApps, openInChurchApps } from "../members/churchapps.ts";
 
 /** Pastors and church admins fill the working roles. Only HQ appoints pastors and church admins. */
 const LEADERS = ["BRANCH_PASTOR", "BRANCH_ADMIN"] as const, WORKERS = ["FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"] as const;
@@ -18,8 +18,34 @@ export function teamRoutes(pool: pg.Pool, churchAppsUrl: string, mailReady: bool
 
   router.get("/branches/:branchId/team", async (req, res) => {
     const branchId = z.uuid().parse(req.params.branchId), unit = await requireBranch(pool, req.user, branchId, CAN.manageTeam);
-    const { rows } = await pool.query(`SELECT ra.id, u.display_name AS name, ra.role, ra.granted_at AS "since", ra.user_id = $2 AS me FROM role_assignments ra JOIN users u ON u.id = ra.user_id WHERE ra.unit_id = $1 AND ra.revoked_at IS NULL AND NOT u.disabled ORDER BY array_position($3::text[], ra.role), u.display_name`, [branchId, req.user.id, [...LEADERS, ...WORKERS]]);
+    const { rows } = await pool.query(`SELECT ra.id, u.display_name AS name, ra.role, ra.granted_at AS "since", ra.user_id = $2 AS me, right(p.phone, 4) AS "phoneEnds", p.start_until IS NOT NULL AS "pinWaiting" FROM role_assignments ra JOIN users u ON u.id = ra.user_id LEFT JOIN pin_sign_ins p ON p.user_id = u.id WHERE ra.unit_id = $1 AND ra.revoked_at IS NULL AND NOT u.disabled ORDER BY array_position($3::text[], ra.role), u.display_name`, [branchId, req.user.id, [...LEADERS, ...WORKERS]]);
     res.json({ mayGive: unit.active ? await mayGive(req.user, branchId) : [], mailReady, people: rows });
+  });
+
+  /** Gives the role in ChurchApps and here. False when they had it already. */
+  const grant = async (req: Request, branchId: string, ca: ChurchApps, accountId: string, name: string, role: string): Promise<boolean> => {
+    if ((await pool.query("SELECT 1 FROM users WHERE churchapps_user_id = $1 AND id = $2", [accountId, req.user.id])).rowCount) throw new HttpError(403, "You cannot change your own role.");
+    const churchRole = (await ca.roles(req.churchApps.churchId)).find((r) => r.name === (isLeader(role) ? FULL : PLAIN));
+    if (!churchRole) throw new HttpError(502, "ChurchApps could not finish this. Please try again.");
+    if (!(await ca.roleMembers(churchRole.id)).some((m) => m.userId === accountId)) await ca.addToRole(churchRole.id, accountId);
+    return transaction(pool, async (db) => {
+      await db.query("INSERT INTO users (churchapps_user_id, display_name) VALUES ($1,$2) ON CONFLICT (churchapps_user_id) DO NOTHING", [accountId, name]);
+      const user = (await db.query("SELECT id, disabled FROM users WHERE churchapps_user_id = $1", [accountId])).rows[0];
+      if (user.disabled) throw new HttpError(409, "HQ has switched this account off.");
+      const row = (await db.query(`INSERT INTO role_assignments (user_id, unit_id, role, granted_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id, user_id AS "userId", unit_id AS "unitId", role`, [user.id, branchId, role, req.user.id])).rows[0];
+      if (!row) return false;
+      await audit(db, { actorId: req.user.id, action: "role.granted", entity: "role_assignment", entityId: row.id, branchId, after: row });
+      return true;
+    });
+  };
+
+  /** Another role for someone in the list, who may have no email. */
+  router.post("/branches/:branchId/team/:id/role", async (req, res) => {
+    const { branchId, ca } = await openInChurchApps(pool, req, churchAppsUrl, CAN.manageTeam), assignment = z.uuid().parse(req.params.id), { role } = z.strictObject({ role: newMember.shape.role }).parse(req.body);
+    await allowed(req.user, branchId, role);
+    const person = (await pool.query("SELECT u.churchapps_user_id AS account, u.display_name AS name FROM role_assignments ra JOIN users u ON u.id = ra.user_id WHERE ra.id = $1 AND ra.unit_id = $2 AND ra.revoked_at IS NULL", [assignment, branchId])).rows[0];
+    if (!person) throw new HttpError(404, "Not found.");
+    res.status((await grant(req, branchId, ca, person.account, person.name, role)) ? 201 : 200).json({ ok: true });
   });
 
   /** Finds or makes their sign-in, then gives the role in ChurchApps and here. Each step can safely be repeated. */
@@ -29,19 +55,7 @@ export function teamRoutes(pool: pg.Pool, churchAppsUrl: string, mailReady: bool
     const name = b.firstName + " " + b.lastName;
     if (!(await ca.people()).some((p) => p.contactInfo?.email?.toLowerCase() === b.email)) await ca.addPerson({ name: { first: b.firstName, last: b.lastName }, contactInfo: { email: b.email }, membershipStatus: "Member" });
     const account = await ca.account(b.email, b.firstName, b.lastName);
-    if ((await pool.query("SELECT 1 FROM users WHERE churchapps_user_id = $1 AND id = $2", [account.id, req.user.id])).rowCount) throw new HttpError(403, "You cannot change your own role.");
-    const role = (await ca.roles(req.churchApps.churchId)).find((r) => r.name === (isLeader(b.role) ? FULL : PLAIN));
-    if (!role) throw new HttpError(502, "ChurchApps could not finish this. Please try again.");
-    if (!(await ca.roleMembers(role.id)).some((m) => m.userId === account.id)) await ca.addToRole(role.id, account.id);
-    const given = await transaction(pool, async (db) => {
-      await db.query("INSERT INTO users (churchapps_user_id, display_name) VALUES ($1,$2) ON CONFLICT (churchapps_user_id) DO NOTHING", [account.id, name]);
-      const user = (await db.query("SELECT id, disabled FROM users WHERE churchapps_user_id = $1", [account.id])).rows[0];
-      if (user.disabled) throw new HttpError(409, "HQ has switched this account off.");
-      const row = (await db.query(`INSERT INTO role_assignments (user_id, unit_id, role, granted_by) VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id, user_id AS "userId", unit_id AS "unitId", role`, [user.id, branchId, b.role, req.user.id])).rows[0];
-      if (!row) return false;
-      await audit(db, { actorId: req.user.id, action: "role.granted", entity: "role_assignment", entityId: row.id, branchId, after: row });
-      return true;
-    });
+    const given = await grant(req, branchId, ca, account.id, name, b.role);
     const invited = account.isNewUser && mailReady ? await ca.invite(b.email, name).then(() => true, () => false) : false;
     res.status(given ? 201 : 200).json({ newAccount: !!account.isNewUser, invited });
   });

@@ -2846,12 +2846,10 @@ zG}Ktv9@L@#eOvi|52^V5AQ0sL*@sm8?@<MReINgSk1F`*F)ZK%Q~vj;g8v?K^Z&~y
 g)ck+e_{S(zkY^hO8)Moi0Q`4d_2$*Q%T^)(2Oe|9iU0rr
 
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
-old mode 100644
-new mode 100755
-index 7997eca..7247b74
+index 7997eca..94d7183 100644
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,27 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,28 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -2876,10 +2874,11 @@ index 7997eca..7247b74
 +const CgmiAccountsPage = React.lazy(() => import("./cgmi/AccountsPage").then((module) => ({ default: module.AccountsPage })));
 +const CgmiNoticesPage = React.lazy(() => import("./cgmi/NoticesPage").then((module) => ({ default: module.NoticesPage })));
 +const CgmiTeamPage = React.lazy(() => import("./cgmi/TeamPage").then((module) => ({ default: module.TeamPage })));
++const CgmiJoiningPage = React.lazy(() => import("./cgmi/JoiningPage").then((module) => ({ default: module.JoiningPage })));
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +127,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +128,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -2887,7 +2886,7 @@ index 7997eca..7247b74
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -177,6 +197,25 @@ export const Authenticated: React.FC = () => {
+@@ -177,6 +198,26 @@ export const Authenticated: React.FC = () => {
    else {
      const routes = (
        <Routes>
@@ -2908,12 +2907,13 @@ index 7997eca..7247b74
 +          <Route path="/cgmi/accounts" element={<CgmiAccountsPage />} />
 +          <Route path="/cgmi/notices" element={<CgmiNoticesPage />} />
 +          <Route path="/cgmi/team" element={<CgmiTeamPage />} />
++          <Route path="/cgmi/joining" element={<CgmiJoiningPage />} />
 +          <Route path="/cgmi" element={<CgmiPage />} />
 +        </Route>
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
-@@ -233,7 +272,7 @@ export const Authenticated: React.FC = () => {
+@@ -233,7 +274,7 @@ export const Authenticated: React.FC = () => {
            <Route path="/site/*" element={<Site />} />
            <Route path="/mobile/*" element={<Mobile />} />
            <Route path="/dashboard" element={<DashboardPage />} />
@@ -2922,25 +2922,112 @@ index 7997eca..7247b74
            <Route path="*" element={<NotFound />} />
          </Route>
  
+diff --git a/src/ControlPanel.tsx b/src/ControlPanel.tsx
+index 0d0389d..a171a2a 100644
+--- a/src/ControlPanel.tsx
++++ b/src/ControlPanel.tsx
+@@ -13,6 +13,8 @@ import { AnalyticsHelper } from "./helpers";
+ import { UserHelper, ErrorHelper } from "@churchapps/apphelper";
+ import { Pingback } from "./Pingback";
+ 
++const Welcome = React.lazy(() => import("./cgmi/Welcome").then((module) => ({ default: module.Welcome })));
++
+ const isSessionExpired = () => {
+   try {
+     const jwt = ApiHelper.getConfig("MembershipApi")?.jwt;
+@@ -111,6 +113,7 @@ export const ControlPanel = () => {
+         <Route path="/pingback" element={<Pingback />} />
+         <Route path="/logout" element={<Logout />} />
+         <Route path="/login" element={<Login />} />
++        <Route path="/welcome" element={<React.Suspense fallback={null}><Welcome /></React.Suspense>} />
+         <Route path="/oauth/callback" element={<OAuthCallback />} />
+         <Route
+           path="/*"
 diff --git a/src/Login.tsx b/src/Login.tsx
 old mode 100644
 new mode 100755
-index cbb7083..2222edb
+index cbb7083..9363d5d
 --- a/src/Login.tsx
 +++ b/src/Login.tsx
-@@ -5,9 +5,9 @@ import { Locale } from "@churchapps/apphelper";
+@@ -2,25 +2,31 @@ import * as React from "react";
+ import { useLocation, useNavigate } from "react-router-dom";
+ import { useCookies } from "react-cookie";
+ import { Locale } from "@churchapps/apphelper";
++import { UserHelper } from "@churchapps/apphelper";
  import { type UserInterface, type LoginUserChurchInterface, type PersonInterface } from "@churchapps/helpers";
  import UserContext from "./UserContext";
  import { LoginPage } from "@churchapps/apphelper/login";
 -import { Alert } from "@mui/material";
-+import { Alert, Box } from "@mui/material";
++import { Alert, Box, Button } from "@mui/material";
  import { turnOffPush } from "./helpers/AdminPushHelper";
 -import { LoginHeroPanel } from "./components/LoginHeroPanel";
++import { getPass, setPass } from "./cgmi/pass";
++import { SignIn, type Pass } from "./cgmi/SignIn";
++import { signin } from "./cgmi/textSignIn";
 +import { ChooserStyles, SignInPanel, signInCard } from "./cgmi/SignInPanel";
  
  export const Login: React.FC = () => {
    const [errors] = React.useState<string[]>([]);
-@@ -69,9 +69,10 @@ export const Login: React.FC = () => {
+   const location = useLocation();
+   const navigate = useNavigate();
+   const context = React.useContext(UserContext);
+-  const [cookies, , removeCookie] = useCookies(["jwt"]);
++  const [cookies, setCookie, removeCookie] = useCookies(["jwt", "name", "lastChurchId"]);
+ 
+   const search = new URLSearchParams(window.location.search);
+   const forceLogin = search.get("forceLogin") === "1";
+   const forceLoginCleared = React.useRef(false);
+   const signingOut = search.get("action") === "logout";
+ 
++  if (signingOut) setPass("");
++
+   // A signed-out device must stop showing this person's alerts.
+   React.useEffect(() => { if (signingOut) void turnOffPush(); }, [signingOut]);
+ 
+@@ -43,6 +49,11 @@ export const Login: React.FC = () => {
+   const returnUrl = search.get("returnUrl") || fromUrl || "/";
+ 
+   const handleRedirect = (url: string, _user?: UserInterface, _person?: PersonInterface, selected?: LoginUserChurchInterface, churches?: LoginUserChurchInterface[]) => {
++    // After a PIN, nothing stays on the phone that would open the app without it.
++    if (_user && getPass()) {
++      setPass(UserHelper.user?.jwt || "");
++      removeCookie("jwt", { path: "/" });
++    }
+     // Logout and protected routes remember the previous page. A user's own profile
+     // has a different person ID in each church. Leave other people's links alone.
+     const profile = /^\/people\/([^/?#]+)\/?(?:[?#].*)?$/.exec(url);
+@@ -55,7 +66,29 @@ export const Login: React.FC = () => {
+   };
+ 
+   const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+-  let jwt = forceLogin ? "" : (search.get("jwt") || hashParams.get("jwt") || cookies.jwt);
++  // CGMI: people choose who they are first. Links that carry a sign-in, and HQ, go straight to the ChurchApps page.
++  const [pass, holdPass] = React.useState(getPass);
++  const [direct] = React.useState(() => !!(search.get("jwt") || search.get("auth") || search.get("action") || hashParams.get("jwt") || hashParams.get("mfaToken") || hashParams.get("loginError")));
++  const as = search.get("as");
++  const go = (way: string | null) => {
++    const next = new URLSearchParams(window.location.search);
++    next.delete("as");
++    if (way) next.set("as", way);
++    navigate("/login" + (next.toString() ? "?" + next.toString() : ""), { state: location.state });
++  };
++  const startAgain = () => {
++    setPass("");
++    holdPass("");
++    removeCookie("jwt", { path: "/" });
++    navigate("/login", { state: location.state });
++  };
++  const enter = (given: Pass) => {
++    setCookie("name", given.name, { path: "/" });
++    if (given.churchId) setCookie("lastChurchId", given.churchId, { path: "/" });
++    setPass(given.pass);
++    holdPass(given.pass);
++  };
++  let jwt = forceLogin ? "" : (search.get("jwt") || hashParams.get("jwt") || pass || cookies.jwt);
+   let auth = search.get("auth");
+ 
+   React.useEffect(() => {
+@@ -69,9 +102,10 @@ export const Login: React.FC = () => {
    if (!auth) auth = "";
  
    return (
@@ -2954,20 +3041,66 @@ index cbb7083..2222edb
          {process.env.REACT_APP_STAGE === "demo" && (
            <Alert severity="error" style={{ margin: "16px 16px 0" }}>
              <b>{Locale.label("app.login.demoLabel")}</b> {Locale.label("app.login.demoMessage")}
-@@ -92,10 +93,10 @@ export const Login: React.FC = () => {
-           handleRedirect={handleRedirect}
-           defaultEmail={process.env.REACT_APP_STAGE === "demo" ? "demo@b1.church" : undefined}
-           defaultPassword={process.env.REACT_APP_STAGE === "demo" ? "password" : undefined}
+@@ -81,21 +115,25 @@ export const Login: React.FC = () => {
+             <span dangerouslySetInnerHTML={{ __html: Locale.label("app.login.demoCredentials").replace("{email}", "<b>demo@b1.church</b>").replace("{password}", "<b>password</b>") }} />
+           </Alert>
+         )}
+-        <LoginPage
+-          auth={auth}
+-          context={context!}
+-          jwt={jwt}
+-          appName="B1Admin"
+-          appUrl={window.location.href}
+-          callbackErrors={errors}
+-          returnUrl={returnUrl}
+-          handleRedirect={handleRedirect}
+-          defaultEmail={process.env.REACT_APP_STAGE === "demo" ? "demo@b1.church" : undefined}
+-          defaultPassword={process.env.REACT_APP_STAGE === "demo" ? "password" : undefined}
 -          showFooter={true}
 -          containerStyle={{ minHeight: "auto", flex: 1 }}
-+          showFooter={false}
-+          containerStyle={{ minHeight: "auto", flex: 1, backgroundColor: "transparent" }}
-         />
+-        />
 -      </div>
 -    </div>
++        {!jwt && !direct && as !== "hq" ? <SignIn way={as} onWay={go} onPass={enter} /> : <>
++          {as === "hq" && <Box sx={{ px: 3, pt: 2 }}><Button onClick={startAgain} sx={{ minHeight: 44, textTransform: "none" }}>{signin.back}</Button></Box>}
++          <LoginPage
++            key={pass ? "pin" : "email"}
++            auth={auth}
++            context={context!}
++            jwt={jwt}
++            appName="B1Admin"
++            appUrl={window.location.href}
++            callbackErrors={errors}
++            returnUrl={returnUrl}
++            handleRedirect={handleRedirect}
++            defaultEmail={process.env.REACT_APP_STAGE === "demo" ? "demo@b1.church" : undefined}
++            defaultPassword={process.env.REACT_APP_STAGE === "demo" ? "password" : undefined}
++            showFooter={false}
++            containerStyle={{ minHeight: "auto", flex: 1, backgroundColor: "transparent" }}
++          />
++        </>}
 +      </Box>
 +    </Box>
    );
+ };
+diff --git a/src/Logout.tsx b/src/Logout.tsx
+index f045f99..a18cb9a 100644
+--- a/src/Logout.tsx
++++ b/src/Logout.tsx
+@@ -1,12 +1,14 @@
+ import React from "react";
+ import UserContext from "./UserContext";
+ import { turnOffPush } from "./helpers/AdminPushHelper";
++import { setPass } from "./cgmi/pass";
+ import { LogoutPage } from "@churchapps/apphelper/login";
+ 
+ export const Logout = () => {
+   const context = React.useContext(UserContext);
+   // An expired session isn't a sign-out: the person signs back in and keeps their alerts on this device.
+   const expired = new URLSearchParams(window.location.search).has("expired");
++  React.useEffect(() => setPass(""), []);
+   React.useEffect(() => { if (!expired) void turnOffPush(); }, [expired]);
+   return <LogoutPage context={context} />;
  };
 diff --git a/src/cgmi/AccountsPage.tsx b/src/cgmi/AccountsPage.tsx
 new file mode 100755
@@ -3841,6 +3974,37 @@ index 0000000..54dcd3b
 +    </BranchPage>
 +  );
 +};
+diff --git a/src/cgmi/ColourCard.tsx b/src/cgmi/ColourCard.tsx
+new file mode 100644
+index 0000000..d2903f0
+--- /dev/null
++++ b/src/cgmi/ColourCard.tsx
+@@ -0,0 +1,25 @@
++import React from "react";
++import { Box, ButtonBase, type SvgIconProps } from "@mui/material";
++import { color } from "./colors";
++
++/** Dark enough everywhere for white words to read well in sunlight. */
++export const TONES = {
++  green: "linear-gradient(145deg, #0E8443, #07502F)",
++  blue: "linear-gradient(145deg, #2563EB, #1E3A9E)",
++  purple: "linear-gradient(145deg, #8B3FE0, #5320A8)",
++  orange: "linear-gradient(145deg, #C2570C, #8A3208)",
++  pink: "linear-gradient(145deg, #D01E68, #8C1048)",
++  teal: "linear-gradient(145deg, #0E7C8C, #0A4A5C)"
++};
++export const ColourCards: React.FC<{ children: React.ReactNode }> = ({ children }) => <Box sx={{ display: "grid", gap: 1.75, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>{children}</Box>;
++
++export const ColourCard: React.FC<{ icon: React.ComponentType<SvgIconProps>; back: string; title: string; note: string; wide?: boolean; onClick: () => void }> = ({ icon: I, back, title, note, wide, onClick }) => (
++  <ButtonBase onClick={onClick} sx={{ position: "relative", overflow: "hidden", display: "flex", flexDirection: wide ? "row" : "column", alignItems: wide ? "center" : "flex-start", gap: wide ? 2 : 0, textAlign: "left", gridColumn: wide ? "1 / -1" : undefined, minHeight: wide ? 88 : { xs: 152, sm: 172 }, p: 2, borderRadius: "22px", color: "#fff", background: back, boxShadow: "0 8px 20px rgba(7,64,42,.18)", "&:focus-visible": { outline: "3px solid " + color.gold, outlineOffset: 2 } }}>
++    <I aria-hidden sx={{ position: "absolute", right: -22, bottom: -26, fontSize: 124, opacity: 0.16 }} />
++    <Box aria-hidden sx={{ width: 48, height: 48, flex: "none", borderRadius: "15px", display: "grid", placeItems: "center", bgcolor: "rgba(255,255,255,.2)" }}><I sx={{ fontSize: 28 }} /></Box>
++    <Box component="span" sx={{ mt: wide ? 0 : "auto", pt: wide ? 0 : 1.5, minWidth: 0 }}>
++      <Box component="span" sx={{ display: "block", fontWeight: 800, fontSize: 18, lineHeight: 1.2 }}>{title}</Box>
++      <Box component="span" sx={{ display: "block", mt: 0.5, fontSize: 13.5, lineHeight: 1.35 }}>{note}</Box>
++    </Box>
++  </ButtonBase>
++);
 diff --git a/src/cgmi/DashboardPage.tsx b/src/cgmi/DashboardPage.tsx
 new file mode 100755
 index 0000000..f6ee7c5
@@ -4143,10 +4307,10 @@ index 0000000..0399fd9
 +};
 diff --git a/src/cgmi/FinderPage.tsx b/src/cgmi/FinderPage.tsx
 new file mode 100755
-index 0000000..9b187a2
+index 0000000..b9c8baa
 --- /dev/null
 +++ b/src/cgmi/FinderPage.tsx
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,142 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
 +import CallRounded from "@mui/icons-material/CallRounded";
@@ -4177,8 +4341,9 @@ index 0000000..9b187a2
 +/** Google knows many churches by name, so an unsure position is left out of the search. */
 +const mapLink = (b: Listed) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.position === "good" ? b.latitude + "," + b.longitude : [b.name, where(b)].join(", "));
 +
-+const Find: React.FC = () => {
-+  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/branch-finder"), retry: false });
++/** Works without signing in: these details are public. */
++export const Find: React.FC = () => {
++  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/public/branch-finder"), retry: false });
 +  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">(""), [map, setMap] = React.useState(false), [shown, setShown] = React.useState(PAGE);
 +  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch (e) { setMe(null); setState((e as Error).message === "denied" ? "denied" : "failed"); } };
 +  const from = me && me.metres <= USELESS ? me : null, rough = !!from && from.metres > ROUGH;
@@ -4836,6 +5001,65 @@ index 0000000..c2d80d0
 +    </Card>
 +  );
 +};
+diff --git a/src/cgmi/JoiningPage.tsx b/src/cgmi/JoiningPage.tsx
+new file mode 100644
+index 0000000..ced4f15
+--- /dev/null
++++ b/src/cgmi/JoiningPage.tsx
+@@ -0,0 +1,53 @@
++import React from "react";
++import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
++import CallRounded from "@mui/icons-material/CallRounded";
++import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { BranchPage } from "./BranchPage";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { Said, useWork, type Notice } from "./forms";
++import { text } from "./text";
++import { joining as t } from "./textJoining";
++import { Card, Empty, Failed, PersonAvatar, Waiting } from "./ui";
++
++interface Asking { id: string; name: string; phone: string; note: string; askedAt: string; matches: { id: string; name: string }[] }
++
++const Request: React.FC<{ base: string; r: Asking; onDone: (n: Notice) => void }> = ({ base, r, onDone }) => {
++  const [person, setPerson] = React.useState(r.matches[0]?.id || ""), { busy, notice, run } = useWork();
++  const decide = (approve: boolean) => run(async () => { await cgmiPost(base + "/" + r.id + "/decide", { approve, personId: (approve && person) || null }); onDone({ severity: "success", message: approve ? t.approved(r.name) : t.declined }); });
++  return (
++    <Card>
++      <Box sx={{ display: "flex", gap: 1.5 }}>
++        <PersonAvatar name={r.name} />
++        <Box sx={{ flex: 1, minWidth: 0 }}>
++          <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, overflowWrap: "anywhere" }}>{r.name}</Typography>
++          <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{r.phone} · {t.asked(new Date(r.askedAt).toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" }))}</Typography>
++        </Box>
++      </Box>
++      {r.note && <Typography sx={{ mt: 1.5, whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{r.note}</Typography>}
++      {r.matches.length > 0 && <TextField select fullWidth margin="normal" label={t.who} helperText={t.matchHelp} value={person} onChange={(e) => setPerson(e.target.value)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
++        {r.matches.map((m) => <MenuItem key={m.id} value={m.id}>{t.match(m.name)}</MenuItem>)}<MenuItem value="">{t.fresh}</MenuItem>
++      </TextField>}
++      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 2 }}>
++        <Button variant="contained" size="large" disabled={busy} aria-label={t.approve + ": " + r.name} onClick={() => void decide(true)}>{busy ? text.saving : t.approve}</Button>
++        <Button variant="outlined" size="large" component="a" href={"tel:" + r.phone} startIcon={<CallRounded />}>{text.ui.call}</Button>
++        <Button color="error" size="large" disabled={busy} aria-label={t.decline + ": " + r.name} onClick={() => { if (window.confirm(t.declineQuestion(r.name))) void decide(false); }}>{t.decline}</Button>
++      </Box>
++      <Said notice={notice} />
++    </Card>
++  );
++};
++
++const Requests: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/join-requests", queryClient = useQueryClient(), [notice, setNotice] = React.useState<Notice | null>(null);
++  const { data, error, refetch } = useQuery<Asking[], Error>({ queryKey: ["cgmi-join-requests", branchId], queryFn: () => cgmiGet(base), retry: false });
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  return (
++    <>
++      {notice && <Box sx={{ mb: 2 }}><Said notice={notice} /></Box>}
++      {data.length === 0 ? <Card><Empty icon={HowToRegRounded}>{t.none}</Empty></Card> : <Alert severity="info" sx={{ mb: 2 }}>{t.check}</Alert>}
++      {data.map((r) => <Request key={r.id} base={base} r={r} onDone={(n) => { setNotice(n); void refetch(); void queryClient.invalidateQueries({ queryKey: ["cgmi-team", branchId] }); }} />)}
++    </>
++  );
++};
++export const JoiningPage: React.FC = () => <BranchPage title={t.open}>{(id) => <Requests branchId={id} />}</BranchPage>;
 diff --git a/src/cgmi/MapView.tsx b/src/cgmi/MapView.tsx
 new file mode 100644
 index 0000000..d6b8b83
@@ -5524,6 +5748,38 @@ index 0000000..b7a5ff6
 +    </Card>
 +  );
 +};
+diff --git a/src/cgmi/PinField.tsx b/src/cgmi/PinField.tsx
+new file mode 100644
+index 0000000..ba73445
+--- /dev/null
++++ b/src/cgmi/PinField.tsx
+@@ -0,0 +1,26 @@
++import React from "react";
++import { Box, Typography } from "@mui/material";
++import { color } from "./colors";
++
++/** One box for each digit, drawn over a single real field, so typing, pasting and screen readers work as usual. */
++export const PinField: React.FC<{ label: string; digits: number; value: string; onChange: (v: string) => void; autoFocus?: boolean }> = ({ label, digits, value, onChange, autoFocus }) => {
++  const id = React.useId(), [focused, setFocused] = React.useState(false);
++  return (
++    <Box sx={{ my: 2 }}>
++      <Typography component="label" htmlFor={id} sx={{ display: "block", fontWeight: 600, mb: 1 }}>{label}</Typography>
++      <Box sx={{ position: "relative", display: "grid", gridTemplateColumns: `repeat(${digits}, minmax(0, 1fr))`, gap: 1, maxWidth: digits * 64 }}>
++        {Array.from({ length: digits }, (_, i) => (
++          <Box key={i} aria-hidden sx={{ height: 58, borderRadius: "14px", display: "grid", placeItems: "center", bgcolor: value[i] ? color.brandSoft : "#fff", border: "2px solid " + (focused && i === Math.min(value.length, digits - 1) ? color.brand : color.muted) }}>
++            {value[i] && <Box sx={{ width: 14, height: 14, borderRadius: "50%", bgcolor: color.deep }} />}
++          </Box>
++        ))}
++        <Box
++          component="input" id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={digits} value={value} autoFocus={autoFocus}
++          onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
++          onChange={(e: React.ChangeEvent<HTMLInputElement>) => onChange(e.target.value.replace(/\D/g, "").slice(0, digits))}
++          sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, fontSize: 16, cursor: "pointer" }}
++        />
++      </Box>
++    </Box>
++  );
++};
 diff --git a/src/cgmi/Publish.tsx b/src/cgmi/Publish.tsx
 new file mode 100755
 index 0000000..fb908d3
@@ -5941,10 +6197,10 @@ index 0000000..ca2d769
 +};
 diff --git a/src/cgmi/Shell.tsx b/src/cgmi/Shell.tsx
 new file mode 100755
-index 0000000..aa44eef
+index 0000000..e0e0b04
 --- /dev/null
 +++ b/src/cgmi/Shell.tsx
-@@ -0,0 +1,137 @@
+@@ -0,0 +1,140 @@
 +import React from "react";
 +import { Alert, Avatar, Badge, Box, Button, ButtonBase, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ThemeProvider, Typography } from "@mui/material";
 +import AccountBalanceRounded from "@mui/icons-material/AccountBalanceRounded";
@@ -5957,6 +6213,7 @@ index 0000000..aa44eef
 +import ForumRounded from "@mui/icons-material/ForumRounded";
 +import GroupsRounded from "@mui/icons-material/GroupsRounded";
 +import HomeRounded from "@mui/icons-material/HomeRounded";
++import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
 +import InsightsRounded from "@mui/icons-material/InsightsRounded";
 +import LogoutRounded from "@mui/icons-material/LogoutRounded";
 +import ManageAccountsRounded from "@mui/icons-material/ManageAccountsRounded";
@@ -5976,6 +6233,7 @@ index 0000000..aa44eef
 +import { cgmiGet, CgmiError } from "./cgmiApi";
 +import { text } from "./text";
 +import { chat } from "./textChat";
++import { joining } from "./textJoining";
 +import { life } from "./textLife";
 +import { money } from "./textMoney";
 +import { cgmiTheme, color, Waiting } from "./ui";
@@ -5991,6 +6249,7 @@ index 0000000..aa44eef
 +  { to: "/cgmi/all-branches", label: text.reports.openDashboard, hint: text.ui.hints.branches, can: "readDashboard", icon: PublicRounded, tone: "#5636B5", back: "#EEE9FC" },
 +  { to: "/cgmi/messages", label: text.messages.open, hint: text.ui.hints.messages, can: "sendMessages", icon: SmsRounded, tone: "#8A5300", back: "#FFF1D2" },
 +  { to: "/cgmi/members", label: text.members.open, hint: text.ui.hints.members, can: "manageMembers", icon: FactCheckRounded, tone: "#0B6270", back: "#DDF3F6" },
++  { to: "/cgmi/joining", label: joining.open, hint: joining.hint, can: "manageMembers", icon: HowToRegRounded, tone: "#A3195B", back: "#FCE4EF" },
 +  { to: "/cgmi/feed", label: life.feed.open, hint: life.feed.hint, can: "readUnits", icon: CampaignRounded, tone: "#1A4FB4", back: "#E5EEFD", group: "life" },
 +  { to: "/cgmi/sermons", label: life.sermons.open, hint: life.sermons.hint, can: "readUnits", icon: AutoStoriesRounded, tone: "#5636B5", back: "#EEE9FC", group: "life" },
 +  { to: "/cgmi/chat", label: chat.open, hint: chat.hint, can: "useChat", icon: ForumRounded, tone: "#14663A", back: "#DFF5E8", group: "life" },
@@ -6082,6 +6341,110 @@ index 0000000..aa44eef
 +};
 +
 +export const CgmiShell: React.FC = () => <ThemeProvider theme={cgmiTheme}><CssBaseline /><Layout /></ThemeProvider>;
+diff --git a/src/cgmi/SignIn.tsx b/src/cgmi/SignIn.tsx
+new file mode 100644
+index 0000000..e8797ea
+--- /dev/null
++++ b/src/cgmi/SignIn.tsx
+@@ -0,0 +1,98 @@
++import React from "react";
++import { useNavigate } from "react-router-dom";
++import { Box, Button, Checkbox, FormControlLabel, TextField, ThemeProvider, Typography } from "@mui/material";
++import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import AdminPanelSettingsRounded from "@mui/icons-material/AdminPanelSettingsRounded";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
++import PersonRounded from "@mui/icons-material/PersonRounded";
++import WavingHandRounded from "@mui/icons-material/WavingHandRounded";
++import PublicRounded from "@mui/icons-material/PublicRounded";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { ColourCard, ColourCards, TONES } from "./ColourCard";
++import { problem, Said, useWork } from "./forms";
++import { PinField } from "./PinField";
++import { signin as t } from "./textSignIn";
++import { cgmiTheme, color, Waiting } from "./ui";
++
++export type Way = keyof typeof t.cards;
++const LOOK = {
++  member: { icon: PersonRounded, back: TONES.green },
++  admin: { icon: AdminPanelSettingsRounded, back: TONES.blue },
++  pastor: { icon: AutoStoriesRounded, back: TONES.purple },
++  hq: { icon: PublicRounded, back: TONES.orange }
++};
++interface Known { name: string | null; digits?: number }
++export interface Pass { pass: string; name: string; churchId: string | null }
++interface Answer extends Partial<Pass> { choose?: boolean; digits?: number }
++
++const Cards: React.FC<{ onPick: (way: Way) => void }> = ({ onPick }) => {
++  const navigate = useNavigate();
++  return (
++    <>
++      <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: 23, sm: 28 }, color: color.ink, mb: 2.5 }}>{t.who}</Typography>
++      <ColourCards>
++        {(Object.keys(LOOK) as Way[]).map((way) => <ColourCard key={way} {...LOOK[way]} {...t.cards[way]} onClick={() => onPick(way)} />)}
++        <ColourCard wide icon={WavingHandRounded} back={TONES.pink} {...t.newHere} onClick={() => navigate("/welcome")} />
++      </ColourCards>
++    </>
++  );
++};
++
++/** Phone number and PIN the first time, only the PIN after that. The same form lets people choose their own PIN. */
++const PinForm: React.FC<{ digits: number; known: string | null; title: string; onPass: (pass: Pass) => void; onForget: () => void }> = ({ digits, known, title, onPass, onForget }) => {
++  const [v, setV] = React.useState({ phone: "", pin: "", newPin: "", again: "" }), [remember, setRemember] = React.useState(true), [mode, setMode] = React.useState<"sign-in" | "change" | "first">("sign-in");
++  const { busy, notice, setNotice, run } = useWork(), choosing = mode !== "sign-in";
++  const change = (next: Partial<typeof v>) => setV((old) => ({ ...old, ...next }));
++  const send = (pin: string) => {
++    if (!known && !v.phone.trim()) { setNotice(problem(t.needPhone)); return; }
++    if (pin.length !== digits || (choosing && v.newPin.length !== digits)) { setNotice(problem(t.needPin(digits))); return; }
++    if (choosing && v.newPin !== v.again) { setNotice(problem(t.different)); return; }
++    void run(async () => {
++      try {
++        const r = await cgmiPost<Answer>("/signin", { ...(known ? {} : { phone: v.phone.trim(), remember }), pin, ...(choosing ? { newPin: v.newPin } : {}) });
++        if (r.pass) onPass(r as Pass); else setMode("first");
++      } catch (e) {
++        if (mode !== "first") change({ pin: "" });
++        throw e;
++      }
++    });
++  };
++  const typed = (pin: string) => { change({ pin }); if (known && !choosing && pin.length === digits && !busy) send(pin); };
++  const turn = (to: "sign-in" | "change") => { setMode(to); setNotice(null); change({ pin: "", newPin: "", again: "" }); };
++  return (
++    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) send(v.pin); }}>
++      <Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: 23, sm: 28 }, color: color.ink }}>{choosing ? t.chooseTitle : known ? t.hello(known) : title}</Typography>
++      {choosing && <Typography sx={{ color: "text.secondary", mt: 1 }}>{t.chooseHelp}</Typography>}
++      {!known && mode !== "first" && <TextField fullWidth margin="normal" type="tel" autoComplete="tel" label={t.phone} helperText={t.phoneHelp} value={v.phone} onChange={(e) => change({ phone: e.target.value })} />}
++      {mode !== "first" && <PinField label={choosing ? t.current : t.pin(digits)} digits={digits} value={v.pin} onChange={typed} autoFocus={!!known} />}
++      {choosing && <><PinField label={t.fresh} digits={digits} value={v.newPin} onChange={(newPin) => change({ newPin })} /><PinField label={t.again} digits={digits} value={v.again} onChange={(again) => change({ again })} /></>}
++      {!known && !choosing && <Box sx={{ mb: 2 }}><FormControlLabel control={<Checkbox checked={remember} onChange={(e) => setRemember(e.target.checked)} />} label={t.remember} /><Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.rememberHelp}</Typography></Box>}
++      <Button type="submit" fullWidth size="large" variant="contained" disabled={busy} sx={{ mt: 1 }}>{busy ? t.busy : choosing ? t.save : t.signIn}</Button>
++      <Said notice={notice} />
++      {mode !== "first" && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
++        {known && <Button onClick={onForget} disabled={busy}>{t.notYou}</Button>}
++        <Button onClick={() => turn(choosing ? "sign-in" : "change")} disabled={busy}>{choosing ? t.stop : t.change}</Button>
++      </Box>}
++      {!choosing && <Typography sx={{ color: "text.secondary", fontSize: 14, mt: 1.5 }}>{t.lost}</Typography>}
++    </Box>
++  );
++};
++
++/** What people see before they are signed in. HQ goes on to the email and password page. */
++export const SignIn: React.FC<{ way: string | null; onWay: (way: Way | null) => void; onPass: (pass: Pass) => void }> = ({ way, onWay, onPass }) => {
++  const [known, setKnown] = React.useState<Known | null>(null), [skip, setSkip] = React.useState(false);
++  // Without a connection there is nobody to welcome back, but the cards still show.
++  React.useEffect(() => { let gone = false; cgmiGet<Known>("/signin").catch((): Known => ({ name: null })).then((k) => { if (!gone) setKnown(k); }); return () => { gone = true; }; }, []);
++  const forget = () => { setKnown({ name: null }); onWay(null); void cgmiPost("/signin/forget", {}).catch(() => {}); };
++  const picked = way === "member" || way === "admin" || way === "pastor" ? way : null, back = <Button startIcon={<ArrowBackRounded />} sx={{ mb: 1.5, ml: -1 }} onClick={() => onWay(null)}>{t.back}</Button>;
++  return (
++    <ThemeProvider theme={cgmiTheme}>
++      <Box component="main" sx={{ width: "100%", maxWidth: 520, mx: "auto", my: { md: "auto" }, p: { xs: 2.5, sm: 4 } }}>
++        {!known ? <Waiting />
++          : picked ? <>{back}<PinForm key={picked} digits={picked === "member" ? 4 : 6} known={null} title={t.cards[picked].title} onPass={onPass} onForget={forget} /></>
++            : known.name && !skip ? <><PinForm digits={known.digits!} known={known.name} title="" onPass={onPass} onForget={forget} /><Button sx={{ mt: 1 }} onClick={() => setSkip(true)}>{t.otherWay}</Button></>
++              : <Cards onPick={onWay} />}
++      </Box>
++    </ThemeProvider>
++  );
++};
 diff --git a/src/cgmi/SignInPanel.tsx b/src/cgmi/SignInPanel.tsx
 new file mode 100755
 index 0000000..70b652b
@@ -6146,10 +6509,10 @@ index 0000000..70b652b
 +};
 diff --git a/src/cgmi/TeamPage.tsx b/src/cgmi/TeamPage.tsx
 new file mode 100755
-index 0000000..b6c399c
+index 0000000..96b4d20
 --- /dev/null
 +++ b/src/cgmi/TeamPage.tsx
-@@ -0,0 +1,69 @@
+@@ -0,0 +1,104 @@
 +import React from "react";
 +import { Alert, Box, Button, Chip, MenuItem, TextField, Typography } from "@mui/material";
 +import GroupsRounded from "@mui/icons-material/GroupsRounded";
@@ -6157,14 +6520,15 @@ index 0000000..b6c399c
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
 +import { BranchPage } from "./BranchPage";
 +import { cgmiGet, cgmiPost } from "./cgmiApi";
-+import { problem, Said, useWork } from "./forms";
++import { FormDialog, problem, Said, useWork } from "./forms";
 +import { text } from "./text";
 +import { life } from "./textLife";
++import { signin } from "./textSignIn";
 +import { Card, color, Failed, PersonAvatar, Waiting } from "./ui";
 +
 +const t = life.team;
 +type Role = keyof typeof text.ui.roles;
-+interface Person { id: string; name: string; role: Role; me: boolean }
++interface Person { id: string; name: string; role: Role; me: boolean; phoneEnds: string | null; pinWaiting: boolean | null }
 +interface Team { mayGive: Role[]; mailReady: boolean; people: Person[] }
 +const EMPTY = { firstName: "", lastName: "", email: "" };
 +
@@ -6193,15 +6557,49 @@ index 0000000..b6c399c
 +  );
 +};
 +
-+const Row: React.FC<{ base: string; person: Person; mayRemove: boolean; onDone: () => void }> = ({ base, person, mayRemove, onDone }) => {
-+  const { busy, notice, run } = useWork(), role = text.ui.roles[person.role];
++const GivePin: React.FC<{ base: string; person: Person; onClose: () => void; onDone: () => void }> = ({ base, person, onClose, onDone }) => {
++  const [phone, setPhone] = React.useState(""), [made, setMade] = React.useState<{ startPin: string; phone: string; days: number } | null>(null), { busy, notice, setNotice, run } = useWork();
++  const save = () => {
++    if (made) { onClose(); return; }
++    if (!phone.trim() && !person.phoneEnds) { setNotice(problem(signin.needPhone)); return; }
++    void run(async () => { setMade(await cgmiPost(base + "/" + person.id + "/pin", { phone: phone.trim() || null })); onDone(); });
++  };
++  return (
++    <FormDialog title={signin.giveTitle(person.name)} onClose={onClose} busy={busy} notice={notice} action={made ? signin.done : signin.make} onSave={save}>
++      {made ? (
++        <><Typography>{signin.made(person.name)}</Typography><Typography data-testid="start-pin" sx={{ fontSize: 44, fontWeight: 800, letterSpacing: ".2em", color: color.brand, my: 1 }}>{made.startPin}</Typography><Typography sx={{ color: "text.secondary" }}>{signin.madeNote(made.phone, made.days)}</Typography></>
++      ) : (
++        <><Typography>{signin.giveHelp}</Typography><TextField fullWidth margin="normal" type="tel" label={signin.givePhone} value={phone} helperText={person.phoneEnds ? signin.giveKeep(person.phoneEnds) : undefined} onChange={(e) => setPhone(e.target.value)} /></>
++      )}
++    </FormDialog>
++  );
++};
++
++const AnotherRole: React.FC<{ base: string; person: Person; roles: Role[]; onClose: () => void; onDone: () => void }> = ({ base, person, roles, onClose, onDone }) => {
++  const [role, setRole] = React.useState<Role>(roles[0]!), { busy, notice, run } = useWork();
++  return (
++    <FormDialog title={signin.anotherTitle(person.name)} onClose={onClose} busy={busy} notice={notice} action={signin.anotherSave} onSave={() => void run(async () => { await cgmiPost(base + "/" + person.id + "/role", { role }); onDone(); onClose(); })}>
++      <Typography>{signin.anotherHelp}</Typography>
++      <TextField select fullWidth margin="normal" label={t.role} value={role} helperText={t.explain[role]} onChange={(e) => setRole(e.target.value as Role)}>{roles.map((r) => <MenuItem key={r} value={r}>{text.ui.roles[r]}</MenuItem>)}</TextField>
++    </FormDialog>
++  );
++};
++
++const Row: React.FC<{ base: string; person: Person; mayRemove: boolean; more: Role[]; onDone: () => void }> = ({ base, person, mayRemove, more, onDone }) => {
++  const { busy, notice, run } = useWork(), role = text.ui.roles[person.role], [giving, setGiving] = React.useState<"" | "pin" | "role">("");
 +  return (
 +    <Box component="li" sx={{ py: 1.5, "& + &": { borderTop: "1px solid " + color.line } }}>
 +      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
 +        <PersonAvatar name={person.name} />
-+        <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{person.name} {person.me && <Chip size="small" label={t.you} />}</Typography><Typography sx={{ color: "text.secondary", fontSize: 14 }}>{role}</Typography></Box>
++        <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{person.name} {person.me && <Chip size="small" label={t.you} />}</Typography><Typography sx={{ color: "text.secondary", fontSize: 14 }}>{role}<br />{person.pinWaiting ? signin.waiting : person.phoneEnds ? signin.signsIn(person.phoneEnds) : signin.noPin}</Typography></Box>
 +        {mayRemove && !person.me && <Button color="error" disabled={busy} aria-label={life.remove + ": " + person.name + ", " + role} onClick={() => { if (window.confirm(t.removeQuestion(person.name, role))) void run(async () => { await cgmiPost(base + "/" + person.id + "/remove"); onDone(); }); }}>{life.remove}</Button>}
 +      </Box>
++      {!person.me && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1, ml: 7.5 }}>
++        {mayRemove && <Button size="small" variant="outlined" aria-label={signin.give + ": " + person.name + ", " + role} onClick={() => setGiving("pin")}>{signin.give}</Button>}
++        {more.length > 0 && <Button size="small" aria-label={signin.another + ": " + person.name + ", " + role} onClick={() => setGiving("role")}>{signin.another}</Button>}
++      </Box>}
++      {giving === "pin" && <GivePin base={base} person={person} onClose={() => setGiving("")} onDone={onDone} />}
++      {giving === "role" && <AnotherRole base={base} person={person} roles={more} onClose={() => setGiving("")} onDone={onDone} />}
 +      <Said notice={notice} />
 +    </Box>
 +  );
@@ -6214,7 +6612,7 @@ index 0000000..b6c399c
 +  return (
 +    <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) minmax(0, 1fr)" } }}>
 +      {data.mayGive.length > 0 && <Give base={base} roles={data.mayGive} onDone={refresh} />}
-+      <Card icon={GroupsRounded} title={t.people}>{data.people.length === 0 && <Alert severity="info">{text.firstTimers.nobody}</Alert>}<Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>{data.people.map((p) => <Row key={p.id} base={base} person={p} mayRemove={data.mayGive.includes(p.role)} onDone={refresh} />)}</Box></Card>
++      <Card icon={GroupsRounded} title={t.people}>{data.people.length === 0 && <Alert severity="info">{text.firstTimers.nobody}</Alert>}<Box component="ul" sx={{ listStyle: "none", p: 0, m: 0 }}>{data.people.map((p) => <Row key={p.id} base={base} person={p} mayRemove={data.mayGive.includes(p.role)} more={data.mayGive.filter((r) => r !== "MEMBER" && r !== p.role)} onDone={refresh} />)}</Box></Card>
 +    </Box>
 +  );
 +};
@@ -6246,6 +6644,130 @@ index 0000000..4a30ab3
 +      ))}
 +      <Button size="large" variant="outlined" sx={{ mt: 1 }} onClick={onSend}>{t.sendNow}</Button>
 +    </Alert>
++  );
++};
+diff --git a/src/cgmi/Welcome.tsx b/src/cgmi/Welcome.tsx
+new file mode 100644
+index 0000000..35124da
+--- /dev/null
++++ b/src/cgmi/Welcome.tsx
+@@ -0,0 +1,118 @@
++import React from "react";
++import { useNavigate, useSearchParams } from "react-router-dom";
++import { Alert, Autocomplete, Box, Button, Checkbox, CssBaseline, FormControlLabel, TextField, ThemeProvider, Typography } from "@mui/material";
++import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
++import LoginRounded from "@mui/icons-material/LoginRounded";
++import TravelExploreRounded from "@mui/icons-material/TravelExploreRounded";
++import { useQuery } from "@tanstack/react-query";
++import { PageHead } from "./BranchPage";
++import { Brand } from "./Brand";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { ColourCard, ColourCards, TONES } from "./ColourCard";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { Find } from "./FinderPage";
++import { problem, Said, useSameId, useWork } from "./forms";
++import { PinField } from "./PinField";
++import { welcome as t } from "./textJoining";
++import { Card, cgmiTheme, color, Failed, Waiting } from "./ui";
++
++interface Branch { id: string; name: string; area: string }
++interface Wording { version: string; agree: string; sms: string; whatsapp: string }
++
++/** The phone remembers which request is its own, so the answer can be shown here. */
++const KEY = "cgmi-joining";
++const saved = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
++const keep = (id: string) => { try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY); } catch { /* then the branch tells them */ } };
++
++const Status: React.FC<{ id: string; onHide: () => void; onSignIn: () => void }> = ({ id, onHide, onSignIn }) => {
++  const { data, isFetching, refetch } = useQuery<{ status: string; branch: string }, Error>({ queryKey: ["cgmi-joining", id], queryFn: () => cgmiGet("/public/join/" + id), retry: false }), { busy, notice, run } = useWork();
++  if (!data) return null;
++  const waiting = data.status === "WAITING", back = () => { if (window.confirm(t.takeBackQuestion)) void run(async () => { await cgmiPost("/public/join/" + id + "/withdraw", {}); await refetch(); }); };
++  return (
++    <Card icon={HowToRegRounded} title={t.statusTitle}>
++      <Typography role="status">{t.status[data.status]?.(data.branch)}</Typography>
++      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
++        {waiting && <><Button variant="outlined" disabled={isFetching} onClick={() => void refetch()}>{t.refresh}</Button><Button color="error" disabled={busy} onClick={back}>{t.takeBack}</Button></>}
++        {data.status === "APPROVED" && <Button variant="contained" onClick={onSignIn}>{t.goSignIn}</Button>}
++        {!waiting && <Button onClick={onHide}>{t.hide}</Button>}
++      </Box>
++      <Said notice={notice} />
++    </Card>
++  );
++};
++
++const START = { branchId: "", firstName: "", lastName: "", phone: "", note: "" };
++const Join: React.FC<{ onSent: (id: string) => void }> = ({ onSent }) => {
++  const branches = useQuery<Branch[], Error>({ queryKey: ["cgmi-open-branches"], queryFn: () => cgmiGet("/public/branches"), retry: false }), wording = useQuery<Wording, Error>({ queryKey: ["cgmi-join-wording"], queryFn: () => cgmiGet("/public/join-wording"), retry: false });
++  const draft = useDraft("join", "new", () => START, (x) => Object.values(x).some(Boolean)), v = draft.value;
++  // The PIN and the ticks are never kept on the phone.
++  const [pin, setPin] = React.useState(""), [again, setAgain] = React.useState(""), [ticks, setTicks] = React.useState({ agree: false, sms: false, whatsapp: false }), { busy, notice, setNotice, run } = useWork(), sameId = useSameId();
++  const failed = [branches, wording].find((q) => q.error && !q.data);
++  if (failed) return <Failed error={failed.error!} retry={() => { void branches.refetch(); void wording.refetch(); }} />;
++  if (!branches.data || !wording.data) return <Waiting />;
++  const words = wording.data;
++  const send = () => {
++    if (![v.branchId, v.firstName, v.lastName, v.phone].every((x) => x.trim())) { setNotice(problem(t.need)); return; }
++    if (pin.length !== 4 || again.length !== 4) { setNotice(problem(t.needPin)); return; }
++    if (pin !== again) { setNotice(problem(t.different)); return; }
++    if (!ticks.agree) { setNotice(problem(t.needAgree)); return; }
++    void run(async () => {
++      const body = { branchId: v.branchId, firstName: v.firstName.trim(), lastName: v.lastName.trim(), phone: v.phone.trim(), note: v.note.trim(), pin, ...ticks, wordingVersion: words.version }, id = sameId(body);
++      await cgmiPost("/public/join", { id, ...body });
++      draft.clear();
++      onSent(id);
++    });
++  };
++  const field = (key: "firstName" | "lastName" | "phone" | "note", label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} {...more} />;
++  const tick = (key: keyof typeof ticks, label: string) => <FormControlLabel sx={{ display: "flex", alignItems: "flex-start", mt: 1, "& .MuiCheckbox-root": { mt: -1 } }} control={<Checkbox checked={ticks[key]} onChange={(e) => setTicks({ ...ticks, [key]: e.target.checked })} />} label={label} />;
++  return (
++    <Card>
++      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
++        <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++        <Autocomplete options={branches.data} value={branches.data.find((b) => b.id === v.branchId) ?? null} getOptionLabel={(b) => b.name} getOptionKey={(b) => b.id} onChange={(_e, b) => draft.change({ branchId: b?.id ?? "" })} renderInput={(params) => <TextField {...params} margin="normal" label={t.branch} helperText={t.area} />} />
++        <Box sx={{ display: "grid", gap: { sm: 1.5 }, gridTemplateColumns: { sm: "1fr 1fr" } }}>{field("firstName", t.first, { autoComplete: "given-name" })}{field("lastName", t.last, { autoComplete: "family-name" })}</Box>
++        {field("phone", t.phone, { type: "tel", autoComplete: "tel" })}
++        {field("note", t.note, { multiline: true, minRows: 2, helperText: t.noteHelp, slotProps: { htmlInput: { maxLength: 300 } } })}
++        <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, mt: 2 }}>{t.pinTitle}</Typography>
++        <Typography sx={{ color: "text.secondary" }}>{t.pinHelp}</Typography>
++        <PinField label={t.pin} digits={4} value={pin} onChange={setPin} /><PinField label={t.again} digits={4} value={again} onChange={setAgain} />
++        {tick("agree", words.agree)}{tick("sms", words.sms)}{tick("whatsapp", words.whatsapp)}
++        <Alert severity="info" sx={{ my: 2 }}>{t.child}</Alert>
++        <Button type="submit" fullWidth size="large" variant="contained" disabled={busy}>{t.send}</Button>
++        <Said notice={notice} />
++      </Box>
++    </Card>
++  );
++};
++
++/** For people without an account. What they open is in the address, so the phone's back button works. */
++export const Welcome: React.FC = () => {
++  const navigate = useNavigate(), [params] = useSearchParams(), go = params.get("go"), [mine, setMine] = React.useState(saved);
++  const open = (what: string) => navigate("/welcome" + (what && "?go=" + what)), signIn = () => navigate("/login" + (mine ? "?as=member" : "")), hide = () => { keep(""); setMine(""); };
++  React.useEffect(() => { window.scrollTo(0, 0); }, [go]);
++  return (
++    <ThemeProvider theme={cgmiTheme}>
++      <CssBaseline />
++      <Box sx={{ minHeight: "100dvh", bgcolor: color.canvas, color: color.ink }}>
++        <Box component="header" sx={{ color: "#fff", background: color.hero, px: 2, pt: 2, pb: go ? 2 : 7 }}>
++          <Box sx={{ maxWidth: 760, mx: "auto", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}><Brand light size={46} /><Button color="inherit" variant="outlined" startIcon={<LoginRounded />} onClick={signIn} sx={{ flex: "none" }}>{t.signIn}</Button></Box>
++          {!go && <Box sx={{ maxWidth: 760, mx: "auto", mt: 3 }}><Typography component="h1" sx={{ fontWeight: 800, fontSize: { xs: 27, sm: 34 }, lineHeight: 1.2 }}>{t.title}</Typography><Typography sx={{ mt: 0.75, opacity: 0.92 }}>{t.intro}</Typography></Box>}
++        </Box>
++        <Box component="main" sx={{ maxWidth: 760, mx: "auto", px: 2, pb: 5, mt: go ? 2 : -4, position: "relative" }}>
++          {go && <Button startIcon={<ArrowBackRounded />} sx={{ mb: 1, ml: -1 }} onClick={() => open("")}>{t.back}</Button>}
++          {go === "finder" && <><PageHead title={t.finder.title} /><Find /></>}
++          {go === "join" && <><PageHead title={t.join.title} /><Join onSent={(id) => { keep(id); setMine(id); open(""); }} /></>}
++          {!go && <>
++            {mine && <Status id={mine} onHide={hide} onSignIn={signIn} />}
++            <ColourCards>
++              <ColourCard icon={TravelExploreRounded} back={TONES.teal} {...t.finder} onClick={() => open("finder")} />
++              <ColourCard icon={HowToRegRounded} back={TONES.green} {...t.join} onClick={() => open("join")} />
++            </ColourCards>
++          </>}
++        </Box>
++      </Box>
++    </ThemeProvider>
 +  );
 +};
 diff --git a/src/cgmi/cgmiApi.ts b/src/cgmi/cgmiApi.ts
@@ -6495,6 +7017,16 @@ index 0000000..c2bd4e2
 +  accounts: Account[]; closedTo: string | null; waiting: number; money: { code: string; name: string; amountKobo: number }[]; funds: { id: string; name: string; amountKobo: number }[];
 +  month: { incomeKobo: number; expenseKobo: number }; can: { ask: boolean; approve: boolean; record: boolean; budget: boolean };
 +}
+diff --git a/src/cgmi/pass.ts b/src/cgmi/pass.ts
+new file mode 100644
+index 0000000..ce199fe
+--- /dev/null
++++ b/src/cgmi/pass.ts
+@@ -0,0 +1,4 @@
++/** The sign-in of someone who used a PIN is kept only while the app is open, so opening it again asks for the PIN. */
++const KEY = "cgmi-pass";
++export const getPass = (): string => { try { return window.sessionStorage.getItem(KEY) || ""; } catch { return ""; } };
++export const setPass = (jwt: string) => { try { if (jwt) window.sessionStorage.setItem(KEY, jwt); else window.sessionStorage.removeItem(KEY); } catch { /* the phone keeps nothing: they enter the PIN again */ } };
 diff --git a/src/cgmi/position.ts b/src/cgmi/position.ts
 new file mode 100644
 index 0000000..ba6b006
@@ -6883,9 +7415,69 @@ index 0000000..903d82e
 +  ticks: { SENT: "Sent", DELIVERED: "Delivered", READ: "Read" },
 +  offline: "No connection. New messages will appear when it is back."
 +};
+diff --git a/src/cgmi/textJoining.ts b/src/cgmi/textJoining.ts
+new file mode 100644
+index 0000000..0aefef5
+--- /dev/null
++++ b/src/cgmi/textJoining.ts
+@@ -0,0 +1,54 @@
++/** Wording for newcomers, and for the leaders who answer them. */
++export const welcome = {
++  title: "Welcome to CGMI",
++  intro: "You do not need an account for anything here.",
++  signIn: "I have an account",
++  finder: { title: "Find a branch near me", note: "Addresses, phone numbers and a live map" },
++  join: { title: "Become a member", note: "Ask a branch to add you" },
++  back: "Back",
++  branch: "Branch you want to join",
++  area: "Type to search by name",
++  first: "First name",
++  last: "Last name",
++  phone: "Phone number",
++  note: "Anything the branch should know (optional)",
++  noteHelp: "For example, when you first came, or who invited you.",
++  pinTitle: "Choose your PIN",
++  pinHelp: "4 digits. You will sign in with your phone number and this PIN once the branch says yes. Never tell anyone.",
++  pin: "Your PIN",
++  again: "Your PIN once more",
++  child: "Under 18? Please ask your parent or guardian to speak to the church.",
++  send: "Send my request",
++  need: "Choose a branch, and fill in your names and phone number.",
++  needPin: "Enter all 4 digits of your PIN, twice.",
++  different: "The two PINs are not the same.",
++  needAgree: "Please tick the first box if you agree.",
++  status: {
++    WAITING: (branch: string) => `${branch} has your request. A leader will look at it, and may call you.`,
++    APPROVED: (branch: string) => `${branch} has said yes. Sign in as a member with your phone number and your PIN.`,
++    DECLINED: (branch: string) => `${branch} could not approve this request. Please visit or call the branch.`,
++    WITHDRAWN: () => "You took this request back. Your details have been deleted."
++  } as Record<string, (branch: string) => string>,
++  statusTitle: "Your request to join",
++  refresh: "Check again",
++  takeBack: "Take it back",
++  takeBackQuestion: "Take back your request? Your details will be deleted.",
++  hide: "Close",
++  goSignIn: "Sign in now"
++};
++export const joining = {
++  open: "Requests to join",
++  hint: "People who ask to be members",
++  none: "Nobody is waiting for an answer.",
++  asked: (day: string) => `Asked on ${day}`,
++  who: "This person is",
++  fresh: "New: make a member record",
++  match: (name: string) => `Already in our records: ${name}`,
++  matchHelp: "Someone in your records has the same phone number. If it is the same person, choose the name, so there are not two records.",
++  check: "Anyone can type a name and number. Call them first if you do not know them: approving lets them read what members can read.",
++  approve: "Approve",
++  decline: "Decline",
++  declineQuestion: (name: string) => `Decline ${name}? Their details will be deleted.`,
++  approved: (name: string) => `${name} is now a member and can sign in with their phone number and PIN.`,
++  declined: "Declined. Their details have been deleted."
++};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755
-index 0000000..3e0189e
+index 0000000..62478fa
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
 @@ -0,0 +1,206 @@
@@ -7087,7 +7679,7 @@ index 0000000..3e0189e
 +    give: "Give this role",
 +    given: "Done. They have this role the next time they sign in.",
 +    invited: "We sent them an email to choose a password.",
-+    notInvited: "This is a new sign-in, but no invitation was sent, because email is not set up on this server. They cannot sign in until it is.",
++    notInvited: "This is a new sign-in, but no invitation was sent, because email is not set up on this server. Give them a starting PIN instead: find their name in the list.",
 +    people: "People with a role",
 +    you: "You",
 +    removeQuestion: (name: string, role: string) => `${name} will no longer be ${role} here. Continue?`,
@@ -7297,6 +7889,62 @@ index 0000000..d032455
 +    branch: "Branch",
 +    have: "Has now"
 +  }
++};
+diff --git a/src/cgmi/textSignIn.ts b/src/cgmi/textSignIn.ts
+new file mode 100644
+index 0000000..ffbb3cc
+--- /dev/null
++++ b/src/cgmi/textSignIn.ts
+@@ -0,0 +1,50 @@
++/** Wording for the opening screen, signing in with a PIN, and giving PINs. */
++export const signin = {
++  who: "Who are you signing in as?",
++  cards: {
++    member: { title: "Member", note: "News, sermons, prayer and chat" },
++    admin: { title: "Church Admin", note: "Also finance and follow-up team" },
++    pastor: { title: "Pastor", note: "Lead and care for your branch" },
++    hq: { title: "HQ Admin", note: "All branches, with email and password" }
++  },
++  newHere: { title: "I'm new here", note: "Find a branch or ask to join. No account needed." },
++  back: "Back",
++  hello: (name: string) => `Welcome back, ${name}`,
++  phone: "Phone number",
++  phoneHelp: "The number you gave your church",
++  pin: (digits: number) => `${digits}-digit PIN`,
++  remember: "Remember me on this phone",
++  rememberHelp: "Next time you will only need your PIN. Untick this on a shared phone.",
++  signIn: "Sign in",
++  busy: "Checking...",
++  notYou: "Not you? Use another number",
++  otherWay: "Sign in another way",
++  change: "Change my PIN",
++  stop: "Do not change it",
++  chooseTitle: "Choose your own PIN",
++  chooseHelp: "Pick one that is easy for you to remember and hard to guess. Never tell anyone, not even your church.",
++  current: "Your PIN now",
++  fresh: "New PIN",
++  again: "New PIN once more",
++  save: "Save and sign in",
++  needPhone: "Enter your phone number.",
++  needPin: (digits: number) => `Enter all ${digits} digits of your PIN.`,
++  different: "The two new PINs are not the same.",
++  lost: "Forgot your PIN? Ask your church admin for a new one. Pastors and church admins ask headquarters.",
++  give: "Starting PIN",
++  giveTitle: (name: string) => `A starting PIN for ${name}`,
++  giveHelp: "They sign in with their phone number and this PIN, then choose their own. Any PIN they had stops working, and they must sign in again on every phone.",
++  givePhone: "Their phone number",
++  giveKeep: (ends: string) => `Leave empty to keep the number ending in ${ends}.`,
++  make: "Make the PIN",
++  made: (name: string) => `Give this to ${name} in person or by phone:`,
++  madeNote: (phone: string, days: number) => `It works with ${phone} for ${days} days. It is shown only now, so write it down.`,
++  done: "Done",
++  signsIn: (ends: string) => `Signs in with the number ending in ${ends}`,
++  waiting: "Starting PIN not used yet",
++  noPin: "No PIN yet",
++  another: "Another role",
++  anotherTitle: (name: string) => `Another role for ${name}`,
++  anotherHelp: "They keep the role they have. A member who gets a role needs a new starting PIN, because it has 6 digits instead of 4.",
++  anotherSave: "Give this role"
 +};
 diff --git a/src/cgmi/ui.tsx b/src/cgmi/ui.tsx
 new file mode 100755

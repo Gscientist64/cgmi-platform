@@ -76,6 +76,15 @@ for (const [i, [place, region, size]] of places.entries()) {
 // Church life and money. Each person does their own part, because the system lets nobody approve their own spending.
 const id = randomUUID, naira = (n) => Math.round(n) * 100, unitId = (at) => at.split("/").at(-1);
 const as = Object.fromEntries(await Promise.all(people.map(async (p) => [p.email.split("@")[0], await enter(await signIn(p), churches[0].id)])));
+// Everyone but HQ also gets a phone number and a PIN: HQ gives a starting PIN, and they choose their own.
+for (const { id: assignment, name } of (await call("GET", branches[0] + "/team", token)).people) {
+  const p = people.find((x) => x.name === name), given = await call("POST", `${branches[0]}/team/${assignment}/pin`, token, { phone: phone() });
+  p.phone = given.phone.replace("+234", "0");
+  for (let i = 0; !p.pin; i++) { const pin = String(randomInt(10 ** given.digits)).padStart(given.digits, "0"); await call("POST", CG + "/signin", null, { phone: p.phone, pin: given.startPin, newPin: pin, remember: false }).then(() => { p.pin = pin; }, (e) => { if (i > 9) throw e; }); }
+}
+// Two people without an account ask to join.
+const joinWords = (await call("GET", CG + "/public/join-wording")).version;
+for (const [firstName, lastName, note] of [["Blessing", "Newcomer", "I moved to Benin City in November. Grace from the choir invited me."], ["Tunde", "Visitor", ""]]) await call("POST", CG + "/public/join", null, { id: randomUUID(), branchId: branches[0].split("/").at(-1), firstName, lastName, phone: phone(), note, pin: "4827", agree: true, sms: true, whatsapp: false, wordingVersion: joinWords });
 // Chats at Benin Central: one with the church admin, one the pastor approved, and one request still waiting.
 const chatAt = branches[0] + "/chat", chatIds = {};
 for (const who of ["pastor", "admin", "finance", "member", "usher"]) await call("POST", chatAt + "/agree", as[who], { adult: true });
@@ -124,5 +133,5 @@ await call("POST", home + "/prayers", as.member, { id: id(), body: "Please pray 
 await call("POST", home + "/prayers", as.usher, { id: id(), body: "Please pray for safe travel for our visiting team.", circle: "TEAM" });
 for (const [who, title, body, showName, show] of [["usher", "A new job", "After eight months of waiting, I start work on Monday. Thank you for praying with me.", true, true], ["member", "My mother is well again", "She came home from hospital this week.", false, true], ["member", "Safe journey", "We had a long trip and arrived safely.", true, false]]) { const x = id(); await call("POST", home + "/testimonies", as[who], { id: x, title, body, showName, agree: true }); if (show) await call("POST", `${home}/testimonies/${x}/decide`, as.pastor, { publish: true }); }
 console.log("News, events, sermons, prayer, testimonies, branch finder, accounts and budgets");
-writeFileSync("SIGN-INS.txt", ["CGMI demo sign-ins. Invented data only. Share only with people trying the demo.", "", ...[{ ...hq, does: "HQ admin, sees all branches" }, ...people].flatMap((a) => [a.does, "  Email:    " + a.email, "  Password: " + a.password, ""])].join("\r\n"));
+writeFileSync("SIGN-INS.txt", ["CGMI demo sign-ins. Invented data only. Share only with people trying the demo.", "", ...[{ ...hq, does: "HQ admin, sees all branches" }, ...people].flatMap((a) => [a.does, "  Email:    " + a.email, "  Password: " + a.password, ...(a.pin ? ["  Phone:    " + a.phone, "  PIN:      " + a.pin] : []), ""])].join("\r\n"));
 console.log("Done. Sign-ins are in SIGN-INS.txt");
