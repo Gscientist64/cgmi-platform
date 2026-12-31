@@ -182,7 +182,8 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - **Leaders:** Requests to join, starting PINs and a second role in Team and roles, audio and video upload for sermons.
 - 278 cgmi-core tests pass, including lockout, guessing at the same moment, wrong roles and branches, and links that have ended. Checked in a browser at phone width on a test copy, including an upload that lost its connection.
 - **Found by the checks and fixed:** choosing an easy new PIN five times locked the person out, recordings under 1 MB failed, and the browser labelled every upload wrongly.
-- **Known gaps:** phone numbers are not verified. Video has no full screen in the Android app yet. Recordings are not in the nightly backup. People who signed in with email keep that until they get a starting PIN. All new wording that people agree to is a draft.
+- **Known gaps:** phone numbers are not verified. Recordings are not in the nightly backup. People who signed in with email keep that until they get a starting PIN. All new wording that people agree to is a draft.
 - **Not checked:** on a real phone, a real MP3 or MP4 file, and a large upload through the Pinggy link.
 - **Live demo switched on 31/12/2026** and emptied, after a full backup in `deploy/demo/run/backups`. It has only the HQ sign-in and three branches without people. Three testers will enter their own invented data. `demo reset empty` does this again.
-- **Next:** the testers' findings, then version 5 of the Android app, then "how branches operate".
+- **Android app version 5 built on 31/12/2026:** pop-ups through Firebase, and full screen for sermon videos. Not yet tried on a phone.
+- **Next:** the testers' findings, then "how branches operate".

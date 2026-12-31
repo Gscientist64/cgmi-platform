@@ -18,6 +18,7 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.GeolocationPermissions;
@@ -66,6 +67,9 @@ public class MainActivity extends Activity {
     private boolean pasted;
     private WebView web;
     private View setup;
+    private FrameLayout root;
+    private View film;
+    private WebChromeClient.CustomViewCallback filmDone;
     private TextView message;
     private EditText field;
     private ValueCallback<Uri[]> waitingForFile;
@@ -80,7 +84,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         PopUps.prepare(this);
         if (state == null) choosePage(getIntent());
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         web = makeWeb();
         setup = makeSetup();
         root.addView(web);
@@ -182,6 +186,7 @@ public class MainActivity extends Activity {
     }
 
     private void ask(String why) {
+        closeFilm();
         message.setText(why);
         web.setVisibility(View.GONE);
         setup.setVisibility(View.VISIBLE);
@@ -242,6 +247,21 @@ public class MainActivity extends Activity {
                 return true;
             }
 
+            /** The full-screen button on a sermon video. */
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback done) {
+                if (film != null) { done.onCustomViewHidden(); return; }
+                film = view;
+                filmDone = done;
+                film.setBackgroundColor(Color.BLACK);
+                root.addView(film, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+            }
+
+            @Override
+            public void onHideCustomView() { closeFilm(); }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (waitingForFile != null) waitingForFile.onReceiveValue(null);
@@ -261,6 +281,17 @@ public class MainActivity extends Activity {
             public void onDownloadStart(String url, String agent, String disposition, String type, long length) { say("Downloads do not work in this test app. Use a computer."); }
         });
         return w;
+    }
+
+    private void closeFilm() {
+        if (film == null) return;
+        root.removeView(film);
+        film = null;
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_VISIBLE);
+        WebChromeClient.CustomViewCallback done = filmDone;
+        filmDone = null;
+        done.onCustomViewHidden();
     }
 
     private boolean mayNotify() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
@@ -427,6 +458,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onBackPressed() {
+        if (film != null) { closeFilm(); return; }
         if (web.getVisibility() == View.VISIBLE && web.canGoBack()) web.goBack(); else super.onBackPressed();
     }
 }
