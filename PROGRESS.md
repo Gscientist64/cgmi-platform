@@ -184,4 +184,5 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - **Found by the checks and fixed:** choosing an easy new PIN five times locked the person out, recordings under 1 MB failed, and the browser labelled every upload wrongly.
 - **Known gaps:** phone numbers are not verified. Video has no full screen in the Android app yet. Recordings are not in the nightly backup. People who signed in with email keep that until they get a starting PIN. All new wording that people agree to is a draft.
 - **Not checked:** on a real phone, a real MP3 or MP4 file, and a large upload through the Pinggy link.
-- **Next:** the owner decides when the live demo changes to this version, then version 5 of the Android app, then "how branches operate".
+- **Live demo switched on 31/12/2026** and emptied, after a full backup in `deploy/demo/run/backups`. It has only the HQ sign-in and three branches without people. Three testers will enter their own invented data. `demo reset empty` does this again.
+- **Next:** the testers' findings, then version 5 of the Android app, then "how branches operate".
