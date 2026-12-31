@@ -3445,6 +3445,29 @@ index 0000000..30d8c1d
 +    </>
 +  );
 +};
+diff --git a/src/cgmi/BranchPick.tsx b/src/cgmi/BranchPick.tsx
+new file mode 100644
+index 0000000..5faa1d8
+--- /dev/null
++++ b/src/cgmi/BranchPick.tsx
+@@ -0,0 +1,17 @@
++import React from "react";
++import { Autocomplete, TextField } from "@mui/material";
++import { useQuery } from "@tanstack/react-query";
++import { cgmiGet } from "./cgmiApi";
++import { welcome as t } from "./textJoining";
++import { Failed, Waiting } from "./ui";
++
++export interface OpenBranch { id: string; name: string; area: string; pastor: boolean }
++export const useOpenBranches = () => useQuery<OpenBranch[], Error>({ queryKey: ["cgmi-open-branches"], queryFn: () => cgmiGet("/public/branches"), retry: false });
++
++/** Any branch of the church, for people without an account. */
++export const BranchPick: React.FC<{ label: string; value: string; onChange: (id: string) => void; only?: (b: OpenBranch) => boolean }> = ({ label, value, onChange, only }) => {
++  const { data, error, refetch } = useOpenBranches();
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const list = only ? data.filter(only) : data;
++  return <Autocomplete options={list} value={list.find((b) => b.id === value) ?? null} getOptionLabel={(b) => b.name} getOptionKey={(b) => b.id} onChange={(_e, b) => onChange(b?.id ?? "")} renderInput={(params) => <TextField {...params} margin="normal" label={label} helperText={t.area} />} />;
++};
 diff --git a/src/cgmi/Brand.tsx b/src/cgmi/Brand.tsx
 new file mode 100755
 index 0000000..4bb6138
@@ -3470,10 +3493,10 @@ index 0000000..4bb6138
 +);
 diff --git a/src/cgmi/CarePages.tsx b/src/cgmi/CarePages.tsx
 new file mode 100755
-index 0000000..0bbf890
+index 0000000..43d3c1b
 --- /dev/null
 +++ b/src/cgmi/CarePages.tsx
-@@ -0,0 +1,130 @@
+@@ -0,0 +1,155 @@
 +import React from "react";
 +import { Box, Button, Checkbox, Chip, FormControlLabel, MenuItem, TextField, Typography } from "@mui/material";
 +import CheckRounded from "@mui/icons-material/CheckRounded";
@@ -3491,6 +3514,7 @@ index 0000000..0bbf890
 +import { Words } from "./Publish";
 +import { text } from "./text";
 +import { life } from "./textLife";
++import { visitor } from "./textSermons";
 +import { Card, color, Empty, Failed, PersonAvatar, Waiting } from "./ui";
 +import { UnsentList } from "./UnsentList";
 +
@@ -3545,13 +3569,36 @@ index 0000000..0bbf890
 +    </>
 +  );
 +};
-+export const PrayerPage: React.FC = () => <BranchPage title={p.open}>{(id) => <Prayers branchId={id} />}</BranchPage>;
++interface VisitorPrayer { id: string; name: string | null; phone: string | null; body: string; sentAt: string }
++/** For the pastor of this branch only. Everyone else gets a refusal from the server, and sees nothing here. */
++const VisitorPrayers: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/visitor-prayers", { busy, notice, run } = useWork(), { data, refetch } = useQuery<VisitorPrayer[], Error>({ queryKey: ["cgmi-visitor-prayers", branchId], queryFn: () => cgmiGet(base), retry: false });
++  if (!data?.length) return null;
++  return (
++    <Card icon={VolunteerActivismRounded} title={visitor.fromVisitors}>
++      <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{visitor.pastorOnly}</Typography>
++      {data.map((r) => (
++        <Box key={r.id} component="article" sx={item}>
++          <PersonAvatar name={r.name || visitor.aVisitor} />
++          <Box sx={{ flex: 1, minWidth: 0 }}>
++            <Typography component="h3" sx={{ fontWeight: 700 }}>{r.name || visitor.aVisitor}</Typography>
++            <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 0.5 }}>{fromIso(r.sentAt.slice(0, 10))}{r.phone ? " · " + r.phone : ""}</Typography>
++            <Words>{r.body}</Words>
++            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>{r.phone && <Button variant="outlined" component="a" href={"tel:" + r.phone}>{text.ui.call}</Button>}<Button disabled={busy} onClick={() => { if (window.confirm(visitor.doneQuestion)) void run(async () => { await cgmiPost(base + "/" + r.id + "/done", {}); await refetch(); }); }}>{visitor.done}</Button></Box>
++          </Box>
++        </Box>
++      ))}
++      <Said notice={notice} />
++    </Card>
++  );
++};
++export const PrayerPage: React.FC = () => <BranchPage title={p.open}>{(id) => <><VisitorPrayers branchId={id} /><Prayers branchId={id} /></>}</BranchPage>;
 +
-+interface Testimony { id: string; title: string; body: string; status: string; showName: boolean; createdAt: string; mine: boolean; from: string | null }
++interface Testimony { id: string; title: string; body: string; status: string; showName: boolean; createdAt: string; mine: boolean; from: string | null; visitor?: boolean }
 +
 +const TestimonyRow: React.FC<{ item: Testimony; branchId: string; canApprove: boolean; onChanged: () => void }> = ({ item: r, branchId, canApprove, onChanged }) => {
 +  const { busy, notice, run } = useWork(), post = (path: string, body?: object) => void run(async () => { await cgmiPost(path, body); onChanged(); });
-+  const decide = (publish: boolean) => post("/branches/" + branchId + "/testimonies/" + r.id + "/decide", { publish }), waiting = r.status === "WAITING", name = r.from || s.someone;
++  const decide = (publish: boolean) => post("/branches/" + branchId + (r.visitor ? "/visitor-testimonies/" : "/testimonies/") + r.id + "/decide", { publish }), waiting = r.status === "WAITING", name = r.from || (r.visitor ? visitor.aVisitor : s.someone);
 +  return (
 +    <Box component="article" sx={item}>
 +      <PersonAvatar name={name} />
@@ -3573,6 +3620,7 @@ index 0000000..0bbf890
 +const Testimonies: React.FC<{ branchId: string }> = ({ branchId }) => {
 +  const base = "/branches/" + branchId + "/testimonies", queryClient = useQueryClient(), refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-testimonies", branchId] });
 +  const { data, error, refetch } = useQuery<{ canApprove: boolean; wording: string; items: Testimony[] }, Error>({ queryKey: ["cgmi-testimonies", branchId], queryFn: () => cgmiGet(base), retry: false });
++  const visitors = useQuery<{ items: Omit<Testimony, "mine" | "visitor">[] }, Error>({ queryKey: ["cgmi-testimonies", branchId, "visitors"], queryFn: () => cgmiGet("/branches/" + branchId + "/visitor-testimonies"), retry: false });
 +  const draft = useDraft("testimony", branchId, () => ({ title: "", body: "", showName: false, agree: false }), (v) => !!(v.title || v.body)), entry = useEntry("testimony", branchId, refresh), v = draft.value;
 +  const send = () => {
 +    if (!v.title.trim() || !v.body.trim()) { entry.setNotice(problem(s.needAll)); return; }
@@ -3580,7 +3628,7 @@ index 0000000..0bbf890
 +    void entry.submit(base, s.share, { title: v.title.trim(), body: v.body.trim(), showName: v.showName, agree: true }, { clear: () => draft.clear(), message: s.sent });
 +  };
 +  if (error && !data) return <Failed error={error} retry={() => void refetch()} />;
-+  const items = data?.items || [], canApprove = !!data?.canApprove, waiting = canApprove ? items.filter((i) => i.status === "WAITING") : [], rest = items.filter((i) => !waiting.includes(i));
++  const items = [...(data?.items || []), ...(visitors.data?.items || []).map((i) => ({ ...i, mine: false, visitor: true }))].sort((a, b) => b.createdAt.localeCompare(a.createdAt)), canApprove = !!data?.canApprove, waiting = canApprove ? items.filter((i) => i.status === "WAITING") : [], rest = items.filter((i) => !waiting.includes(i));
 +  const rows = (list: Testimony[]) => list.map((r) => <TestimonyRow key={r.id} item={r} branchId={branchId} canApprove={canApprove} onChanged={refresh} />);
 +  return (
 +    <>
@@ -5782,10 +5830,10 @@ index 0000000..ba73445
 +};
 diff --git a/src/cgmi/Publish.tsx b/src/cgmi/Publish.tsx
 new file mode 100755
-index 0000000..fb908d3
+index 0000000..9b30614
 --- /dev/null
 +++ b/src/cgmi/Publish.tsx
-@@ -0,0 +1,76 @@
+@@ -0,0 +1,80 @@
 +import React from "react";
 +import { Alert, Box, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, Button, FormControlLabel, MenuItem, TextField, Typography } from "@mui/material";
 +import CampaignRounded from "@mui/icons-material/CampaignRounded";
@@ -5798,6 +5846,10 @@ index 0000000..fb908d3
 +export interface Place { id: string; name: string; level: string }
 +interface Audience { people: number; email: number; push: number; pretend: { email: boolean; push: boolean } }
 +const t = life.tell;
++
++/** The place being published to, for parts of a form that need to know. */
++const Unit = React.createContext("");
++export const PublishTo: React.FC<{ item?: { unitId: string }; children: (unit: string) => React.ReactNode }> = ({ item, children }) => { const chosen = React.useContext(Unit), unit = item?.unitId || chosen; return unit ? <>{children(unit)}</> : null; };
 +
 +/** Shared by posts and sermons: where to publish, whether to send a notice, and a look at who gets it before anything goes out. */
 +export const PublishDialog: React.FC<{ title: string; kind: "posts" | "sermons"; places: Place[]; item?: { id: string; version: number }; body: () => object | string; onClose: () => void; onDone: (notice: Notice) => void; children: React.ReactNode }> = ({ title, kind, places, item, body, onClose, onDone, children }) => {
@@ -5834,7 +5886,7 @@ index 0000000..fb908d3
 +  return (
 +    <FormDialog title={title} onClose={onClose} busy={busy} notice={notice} action={item ? text.save : life.publish} onSave={start}>
 +      {!item && places.length > 1 && <TextField select fullWidth margin="normal" label={life.feed.from} helperText={life.feed.fromHelp} value={unit} onChange={(e) => setUnit(e.target.value)}>{places.map((p) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}</TextField>}
-+      {children}
++      <Unit.Provider value={unit}>{children}</Unit.Provider>
 +      {!item && <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={tell} onChange={(e) => setTell(e.target.checked)} />} label={t.label} />}
 +    </FormDialog>
 +  );
@@ -6005,6 +6057,61 @@ index 0000000..f9366e5
 +    </>
 +  );
 +};
+diff --git a/src/cgmi/Recording.tsx b/src/cgmi/Recording.tsx
+new file mode 100644
+index 0000000..bd58633
+--- /dev/null
++++ b/src/cgmi/Recording.tsx
+@@ -0,0 +1,49 @@
++import React from "react";
++import { Box, Button, LinearProgress, Typography } from "@mui/material";
++import AudioFileRounded from "@mui/icons-material/AudioFileRounded";
++import CheckCircleRounded from "@mui/icons-material/CheckCircleRounded";
++import VideoFileRounded from "@mui/icons-material/VideoFileRounded";
++import { CgmiError } from "./cgmiApi";
++import { type Kind, MOST, sendFile } from "./sendFile";
++import { recording as t } from "./textSermons";
++import { color } from "./ui";
++
++export interface Attached { /** The file to keep with the sermon, or null for none. */ id: string | null; busy: boolean }
++
++/** Chooses a recording and sends it while the rest of the form is filled in. */
++export const Recording: React.FC<{ kind: Kind; unit: string; now: string | null; onChange: (a: Attached) => void }> = ({ kind, unit, now, onChange }) => {
++  const [state, setState] = React.useState<{ id: string | null; name: string; percent: number | null; waiting: boolean; error: string }>({ id: now, name: "", percent: null, waiting: false, error: "" });
++  const input = React.useRef<HTMLInputElement>(null), stop = React.useRef<AbortController | null>(null), I = kind === "AUDIO" ? AudioFileRounded : VideoFileRounded;
++  React.useEffect(() => () => stop.current?.abort(), []);
++  const show = (next: Partial<typeof state>) => setState((old) => ({ ...old, ...next }));
++  const settle = (id: string | null, name = "", error = "") => { setState({ id, name, percent: null, waiting: false, error }); onChange({ id, busy: false }); };
++  const choose = async (file: File) => {
++    if (file.size > MOST[kind]) { show({ error: t.tooBig[kind] }); return; }
++    const mine = new AbortController(), before = state.id;
++    stop.current = mine;
++    show({ percent: 0, waiting: false, error: "", name: file.name });
++    onChange({ id: before, busy: true });
++    try {
++      const id = await sendFile(file, kind, unit, mine.signal, (received, waiting) => { if (!mine.signal.aborted) show({ percent: Math.floor((received / file.size) * 100), waiting }); });
++      settle(id, file.name);
++    } catch (e) {
++      if (stop.current === mine && !mine.signal.aborted) settle(before, "", e instanceof CgmiError ? e.message : t.stopped);
++    }
++  };
++  const halt = () => { stop.current?.abort(); settle(state.id === now ? now : null); };
++  return (
++    <Box sx={{ border: "1px solid " + color.line, borderRadius: 3, p: 1.5, mt: 1.5 }}>
++      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}><I sx={{ color: color.brand }} /><Typography sx={{ fontWeight: 600 }}>{kind === "AUDIO" ? t.audio : t.video}</Typography></Box>
++      <input ref={input} hidden type="file" aria-label={t.choose[kind]} accept={kind === "AUDIO" ? "audio/*,.mp3,.m4a,.ogg,.wav" : "video/mp4,video/webm,.mp4,.webm"} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void choose(f); }} />
++      {state.percent !== null ? (
++        <><LinearProgress variant="determinate" value={state.percent} aria-label={kind === "AUDIO" ? t.audio : t.video} sx={{ height: 10, borderRadius: 5, my: 1 }} /><Typography role="status" sx={{ fontSize: 14 }}>{state.waiting ? t.waiting(state.percent) : t.sending(state.percent)}</Typography><Button color="error" onClick={halt}>{t.stop}</Button></>
++      ) : (
++        <>
++          {state.id ? <Typography sx={{ display: "flex", alignItems: "center", gap: 0.75, mt: 1, overflowWrap: "anywhere" }}><CheckCircleRounded sx={{ color: color.brand, fontSize: 20 }} />{state.name ? t.ready(state.name) : t.has}</Typography> : <Typography sx={{ color: "text.secondary", fontSize: 14, mt: 0.5 }}>{t.most[kind]}</Typography>}
++          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}><Button variant="outlined" onClick={() => input.current?.click()}>{state.id ? t.replace : t.choose[kind]}</Button>{state.id && <Button color="error" onClick={() => settle(null)}>{t.takeAway}</Button>}</Box>
++        </>
++      )}
++      {state.error && <Typography role="alert" color="error" sx={{ mt: 1 }}>{state.error}</Typography>}
++    </Box>
++  );
++};
 diff --git a/src/cgmi/ReportPage.tsx b/src/cgmi/ReportPage.tsx
 new file mode 100755
 index 0000000..749d59d
@@ -6109,18 +6216,92 @@ index 0000000..749d59d
 +};
 +
 +export const ReportPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <BranchReport branchId={branchId} />}</BranchPage>;
-diff --git a/src/cgmi/SermonsPage.tsx b/src/cgmi/SermonsPage.tsx
-new file mode 100755
-index 0000000..ca2d769
+diff --git a/src/cgmi/SermonCard.tsx b/src/cgmi/SermonCard.tsx
+new file mode 100644
+index 0000000..2fda41a
 --- /dev/null
-+++ b/src/cgmi/SermonsPage.tsx
-@@ -0,0 +1,80 @@
++++ b/src/cgmi/SermonCard.tsx
+@@ -0,0 +1,70 @@
 +import React from "react";
-+import { Box, Button, InputAdornment, TextField, Typography } from "@mui/material";
-+import AddRounded from "@mui/icons-material/AddRounded";
++import { Box, Button, Chip, Typography } from "@mui/material";
 +import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 +import HeadphonesRounded from "@mui/icons-material/HeadphonesRounded";
 +import PlayCircleRounded from "@mui/icons-material/PlayCircleRounded";
++import { cgmiGet, mediaUrl } from "./cgmiApi";
++import { fromIso } from "./dates";
++import { life } from "./textLife";
++import { recording as r } from "./textSermons";
++import { Card, color, IconBadge } from "./ui";
++
++const t = life.sermons;
++export interface SermonDetails { id: string; unitName: string; title: string; preacher: string; preachedOn: string; scripture: string | null; notes: string; videoUrl: string | null; audioUrl: string | null; audioFile: string | null; videoFile: string | null; everyone?: boolean }
++type Kind = "audio" | "video";
++
++/** Plays inside the app. The link ends after some hours, so it is asked for only when someone presses play. There is no download button. */
++const Player: React.FC<{ path: string; kind: Kind; title: string; onClose: () => void }> = ({ path, kind, title, onClose }) => {
++  const [src, setSrc] = React.useState(""), [failed, setFailed] = React.useState(false), [turn, setTurn] = React.useState(0), at = React.useRef(0);
++  React.useEffect(() => {
++    let gone = false;
++    cgmiGet<Record<Kind, string | null>>(path + "/play").then((links) => { if (!gone) { if (links[kind]) setSrc(mediaUrl(links[kind])); else setFailed(true); } }).catch(() => { if (!gone) setFailed(true); });
++    return () => { gone = true; };
++  }, [path, kind, turn]);
++  const shared = {
++    controls: true,
++    autoPlay: true,
++    controlsList: "nodownload",
++    "aria-label": title,
++    src,
++    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
++    onError: () => setFailed(true),
++    onTimeUpdate: (e: React.SyntheticEvent<HTMLMediaElement>) => { at.current = e.currentTarget.currentTime; },
++    onLoadedMetadata: (e: React.SyntheticEvent<HTMLMediaElement>) => { if (at.current) e.currentTarget.currentTime = at.current; }
++  };
++  return (
++    <Box sx={{ mt: 2, p: 1.5, borderRadius: 3, bgcolor: color.canvas }}>
++      {failed ? <><Typography role="alert">{r.failed}</Typography><Button onClick={() => { setFailed(false); setSrc(""); setTurn(turn + 1); }}>{r.retry}</Button></>
++        : src && (kind === "audio" ? <Box component="audio" {...shared} sx={{ width: "100%", display: "block" }} /> : <Box component="video" playsInline {...shared} sx={{ width: "100%", maxHeight: "60dvh", display: "block", borderRadius: 2, bgcolor: "#000" }} />)}
++      <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}><Typography sx={{ color: "text.secondary", fontSize: 13 }}>{r.data}</Typography><Button size="small" onClick={onClose}>{r.close}</Button></Box>
++    </Box>
++  );
++};
++
++export const SermonCard: React.FC<{ sermon: SermonDetails; /** Where to ask for the recording. */ path: string; children?: React.ReactNode }> = ({ sermon: s, path, children }) => {
++  const [reading, setReading] = React.useState(false), [playing, setPlaying] = React.useState<Kind | "">("");
++  const out = { component: "a", target: "_blank", rel: "noopener noreferrer", variant: "outlined" } as const;
++  return (
++    <Card>
++      <Box component="article" sx={{ display: "flex", gap: 2 }}>
++        <IconBadge icon={AutoStoriesRounded} tone="#5636B5" back="#EEE9FC" />
++        <Box sx={{ flex: 1, minWidth: 0 }}>
++          <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3, overflowWrap: "anywhere" }}>{s.title}</Typography>
++          <Typography>{s.preacher}{s.scripture ? " · " + s.scripture : ""}</Typography>
++          <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{fromIso(s.preachedOn)} · {s.unitName}</Typography>
++          {s.everyone && <Chip size="small" label={r.shared} sx={{ mt: 0.75 }} />}
++          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
++            {s.audioFile && <Button variant="contained" startIcon={<HeadphonesRounded />} onClick={() => setPlaying("audio")}>{r.listen}</Button>}
++            {s.videoFile && <Button variant="contained" startIcon={<PlayCircleRounded />} onClick={() => setPlaying("video")}>{r.watch}</Button>}
++            {s.videoUrl && <Button {...out} href={s.videoUrl} startIcon={<PlayCircleRounded />}>{t.watch}</Button>}
++            {s.audioUrl && <Button {...out} href={s.audioUrl} startIcon={<HeadphonesRounded />}>{t.listen}</Button>}
++            {s.notes && <Button variant="outlined" aria-expanded={reading} onClick={() => setReading(!reading)}>{reading ? t.hideNotes : t.readNotes}</Button>}
++          </Box>
++        </Box>
++      </Box>
++      {playing && <Player key={playing} path={path} kind={playing} title={s.title} onClose={() => setPlaying("")} />}
++      {reading && <Typography sx={{ whiteSpace: "pre-wrap", mt: 2, p: 2, borderRadius: 3, bgcolor: color.canvas, overflowWrap: "anywhere" }}>{s.notes}</Typography>}
++      {children}
++    </Card>
++  );
++};
+diff --git a/src/cgmi/SermonsPage.tsx b/src/cgmi/SermonsPage.tsx
+new file mode 100755
+index 0000000..6ee36dc
+--- /dev/null
++++ b/src/cgmi/SermonsPage.tsx
+@@ -0,0 +1,67 @@
++import React from "react";
++import { Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
 +import SearchRounded from "@mui/icons-material/SearchRounded";
 +import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 +import { PageHead } from "./BranchPage";
@@ -6129,28 +6310,36 @@ index 0000000..ca2d769
 +import { useDraft } from "./draft";
 +import { DraftNotice } from "./DraftNotice";
 +import { Said, type Notice } from "./forms";
-+import { Manage, PublishDialog, type Place } from "./Publish";
++import { Manage, PublishDialog, PublishTo, type Place } from "./Publish";
++import { Recording, type Attached } from "./Recording";
++import { SermonCard, type SermonDetails } from "./SermonCard";
 +import { life } from "./textLife";
-+import { Card, color, Empty, Failed, IconBadge, Waiting } from "./ui";
++import { recording } from "./textSermons";
++import { Card, Empty, Failed, Waiting } from "./ui";
 +
 +const t = life.sermons;
-+interface Sermon { id: string; unitName: string; title: string; preacher: string; preachedOn: string; scripture: string | null; notes: string; videoUrl: string | null; audioUrl: string | null; version: number; canEdit: boolean }
++interface Sermon extends SermonDetails { unitId: string; everyone: boolean; version: number; canEdit: boolean }
 +
 +const SermonForm: React.FC<{ places: Place[]; item?: Sermon; onClose: () => void; onDone: (n: Notice) => void }> = ({ places, item, onClose, onDone }) => {
 +  const start = () => ({ title: item?.title || "", preacher: item?.preacher || "", date: item ? fromIso(item.preachedOn) : todayText(), scripture: item?.scripture || "", notes: item?.notes || "", videoUrl: item?.videoUrl || "", audioUrl: item?.audioUrl || "" });
 +  const draft = useDraft("sermon" + (item?.id || ""), "all", start, (v) => (["title", "preacher", "scripture", "notes", "videoUrl", "audioUrl"] as const).some((k) => v[k] !== start()[k]));
++  const [audio, setAudio] = React.useState<Attached>({ id: item?.audioFile ?? null, busy: false }), [video, setVideo] = React.useState<Attached>({ id: item?.videoFile ?? null, busy: false }), [everyone, setEveryone] = React.useState(item ? item.everyone : true);
 +  const v = draft.value, or = (x: string) => x.trim() || null;
 +  const body = () => {
 +    const preachedOn = toIso(v.date);
 +    if (!v.title.trim() || !v.preacher.trim() || !preachedOn) return t.need;
 +    if ([v.videoUrl, v.audioUrl].some((u) => u.trim() && !/^https:\/\/\S+\.\S+/.test(u.trim()))) return t.badLink;
-+    return { title: v.title.trim(), preacher: v.preacher.trim(), preachedOn, scripture: or(v.scripture), notes: v.notes.trim(), videoUrl: or(v.videoUrl), audioUrl: or(v.audioUrl) };
++    if (audio.busy || video.busy) return recording.notYet;
++    return { audioFile: audio.id, videoFile: video.id, everyone, title: v.title.trim(), preacher: v.preacher.trim(), preachedOn, scripture: or(v.scripture), notes: v.notes.trim(), videoUrl: or(v.videoUrl), audioUrl: or(v.audioUrl) };
 +  };
 +  const field = (key: keyof typeof v, label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} {...more} />;
 +  return (
 +    <PublishDialog title={item ? life.edit : t.add} kind="sermons" places={places} item={item} body={body} onClose={onClose} onDone={(n) => { draft.clear(); onDone(n); }}>
 +      <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
 +      {field("title", t.title)}{field("preacher", t.preacher)}{field("date", "Date (DD/MM/YYYY)")}{field("scripture", life.optional(t.scripture))}
++      <PublishTo item={item}>{(unit) => <React.Fragment key={unit}><Recording kind="AUDIO" unit={unit} now={item?.audioFile ?? null} onChange={setAudio} /><Recording kind="VIDEO" unit={unit} now={item?.videoFile ?? null} onChange={setVideo} /></React.Fragment>}</PublishTo>
++      <FormControlLabel sx={{ mt: 1.5 }} control={<Checkbox checked={everyone} onChange={(e) => setEveryone(e.target.checked)} />} label={recording.everyone} />
++      <Typography sx={{ color: "text.secondary", fontSize: 14, mb: 1 }}>{recording.everyoneHelp}</Typography>
 +      {field("videoUrl", life.optional(t.video), { type: "url", helperText: t.links })}{field("audioUrl", life.optional(t.audio), { type: "url" })}
 +      {field("notes", life.optional(t.notes), { multiline: true, minRows: 5, slotProps: { htmlInput: { maxLength: 20000 } } })}
 +    </PublishDialog>
@@ -6161,9 +6350,8 @@ index 0000000..ca2d769
 +  const queryClient = useQueryClient(), [typed, setTyped] = React.useState(""), [q, setQ] = React.useState("");
 +  React.useEffect(() => { const timer = window.setTimeout(() => setQ(typed.trim()), 400); return () => window.clearTimeout(timer); }, [typed]);
 +  const { data, error, refetch } = useQuery<{ canPublish: Place[]; items: Sermon[] }, Error>({ queryKey: ["cgmi-sermons", q], queryFn: () => cgmiGet("/sermons?q=" + encodeURIComponent(q)), retry: false, placeholderData: keepPreviousData });
-+  const [editing, setEditing] = React.useState<Sermon | "new" | null>(null), [reading, setReading] = React.useState(""), [notice, setNotice] = React.useState<Notice | null>(null);
++  const [editing, setEditing] = React.useState<Sermon | "new" | null>(null), [notice, setNotice] = React.useState<Notice | null>(null);
 +  const refresh = () => void queryClient.invalidateQueries({ queryKey: ["cgmi-sermons"] }), places = data?.canPublish || [];
-+  const out = { component: "a", target: "_blank", rel: "noopener noreferrer", variant: "contained" } as const;
 +  return (
 +    <>
 +      <PageHead title={t.open}>{places.length > 0 && <Button size="large" variant="contained" startIcon={<AddRounded />} onClick={() => setEditing("new")}>{t.add}</Button>}</PageHead>
@@ -6172,25 +6360,7 @@ index 0000000..ca2d769
 +      {error && !data && <Failed error={error} retry={() => void refetch()} />}
 +      {!data && !error && <Waiting />}
 +      {data?.items.length === 0 && <Card><Empty icon={AutoStoriesRounded}>{q ? t.noneFound : t.none}</Empty></Card>}
-+      {data?.items.map((s) => (
-+        <Card key={s.id}>
-+          <Box component="article" sx={{ display: "flex", gap: 2 }}>
-+            <IconBadge icon={AutoStoriesRounded} tone="#5636B5" back="#EEE9FC" />
-+            <Box sx={{ flex: 1, minWidth: 0 }}>
-+              <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3, overflowWrap: "anywhere" }}>{s.title}</Typography>
-+              <Typography>{s.preacher}{s.scripture ? " · " + s.scripture : ""}</Typography>
-+              <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{fromIso(s.preachedOn)} · {s.unitName}</Typography>
-+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
-+                {s.videoUrl && <Button {...out} href={s.videoUrl} startIcon={<PlayCircleRounded />}>{t.watch}</Button>}
-+                {s.audioUrl && <Button {...out} variant="outlined" href={s.audioUrl} startIcon={<HeadphonesRounded />}>{t.listen}</Button>}
-+                {s.notes && <Button variant="outlined" aria-expanded={reading === s.id} onClick={() => setReading(reading === s.id ? "" : s.id)}>{reading === s.id ? t.hideNotes : t.readNotes}</Button>}
-+              </Box>
-+              {reading === s.id && <Typography sx={{ whiteSpace: "pre-wrap", mt: 2, p: 2, borderRadius: 3, bgcolor: color.canvas, overflowWrap: "anywhere" }}>{s.notes}</Typography>}
-+              {s.canEdit && <Box sx={{ mt: 1 }}><Manage name={s.title} path={"/sermons/" + s.id} onEdit={() => setEditing(s)} onGone={refresh} /></Box>}
-+            </Box>
-+          </Box>
-+        </Card>
-+      ))}
++      {data?.items.map((s) => <SermonCard key={s.id} sermon={s} path={"/sermons/" + s.id}>{s.canEdit && <Box sx={{ mt: 1 }}><Manage name={s.title} path={"/sermons/" + s.id} onEdit={() => setEditing(s)} onGone={refresh} /></Box>}</SermonCard>)}
 +      {editing && <SermonForm places={places} item={editing === "new" ? undefined : editing} onClose={() => setEditing(null)} onDone={(n) => { setEditing(null); setNotice(n); refresh(); }} />}
 +    </>
 +  );
@@ -6646,22 +6816,111 @@ index 0000000..4a30ab3
 +    </Alert>
 +  );
 +};
+diff --git a/src/cgmi/VisitorForms.tsx b/src/cgmi/VisitorForms.tsx
+new file mode 100644
+index 0000000..e6dbd60
+--- /dev/null
++++ b/src/cgmi/VisitorForms.tsx
+@@ -0,0 +1,79 @@
++import React from "react";
++import { Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
++import SearchRounded from "@mui/icons-material/SearchRounded";
++import SendRounded from "@mui/icons-material/SendRounded";
++import { keepPreviousData, useQuery } from "@tanstack/react-query";
++import { BranchPick, useOpenBranches } from "./BranchPick";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { useDraft } from "./draft";
++import { DraftNotice } from "./DraftNotice";
++import { problem, Said, useSameId, useWork } from "./forms";
++import { SermonCard, type SermonDetails } from "./SermonCard";
++import { visitor as t } from "./textSermons";
++import { Card, Empty, Failed, Waiting } from "./ui";
++
++/** Sermons that any branch has opened to everyone. */
++export const VisitorSermons: React.FC = () => {
++  const [typed, setTyped] = React.useState(""), [q, setQ] = React.useState("");
++  React.useEffect(() => { const timer = window.setTimeout(() => setQ(typed.trim()), 400); return () => window.clearTimeout(timer); }, [typed]);
++  const { data, error, refetch } = useQuery<SermonDetails[], Error>({ queryKey: ["cgmi-public-sermons", q], queryFn: () => cgmiGet("/public/sermons?q=" + encodeURIComponent(q)), retry: false, placeholderData: keepPreviousData });
++  return (
++    <>
++      <TextField fullWidth label={t.search} value={typed} onChange={(e) => setTyped(e.target.value)} sx={{ mb: 2 }} slotProps={{ htmlInput: { maxLength: 100 }, input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
++      {!data && (error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />)}
++      {data?.length === 0 && <Card><Empty icon={AutoStoriesRounded}>{q ? t.noneFound : t.none}</Empty></Card>}
++      {data?.map((s) => <SermonCard key={s.id} sermon={s} path={"/public/sermons/" + s.id} />)}
++    </>
++  );
++};
++
++export interface Sent { id: string; kind: "PRAYER" | "TESTIMONY"; branch: string; on: string }
++const START = { branchId: "", name: "", phone: "", title: "", body: "", showName: false };
++
++/** One form for both, because they ask nearly the same. */
++export const NoteForm: React.FC<{ kind: Sent["kind"]; onSent: (s: Sent) => void }> = ({ kind, onSent }) => {
++  const prayer = kind === "PRAYER", branches = useOpenBranches(), wording = useQuery<{ version: string; prayer: string; testimony: string }, Error>({ queryKey: ["cgmi-note-wording"], queryFn: () => cgmiGet("/public/note-wording"), retry: false });
++  const draft = useDraft("visitor-" + kind, "new", () => START, (x) => !!(x.title || x.body)), v = draft.value, [agree, setAgree] = React.useState(false), { busy, notice, setNotice, run } = useWork(), sameId = useSameId();
++  if (!wording.data) return wording.error ? <Failed error={wording.error} retry={() => void wording.refetch()} /> : <Waiting />;
++  const words = wording.data;
++  const send = () => {
++    if (!v.branchId || !v.body.trim() || (!prayer && !v.title.trim())) { setNotice(problem(t.need[kind])); return; }
++    if (!prayer && v.showName && !v.name.trim()) { setNotice(problem(t.needName)); return; }
++    if (!agree) { setNotice(problem(t.needAgree)); return; }
++    void run(async () => {
++      const body = { branchId: v.branchId, kind, name: v.name.trim() || null, phone: (prayer && v.phone.trim()) || null, title: prayer ? null : v.title.trim(), body: v.body.trim(), showName: !prayer && v.showName, agree, wordingVersion: words.version }, id = sameId(body);
++      await cgmiPost("/public/notes", { id, ...body });
++      draft.clear();
++      onSent({ id, kind, branch: branches.data?.find((b) => b.id === v.branchId)?.name || "", on: new Date().toLocaleDateString("en-GB", { timeZone: "Africa/Lagos" }) });
++    });
++  };
++  const field = (key: "name" | "phone" | "title" | "body", label: string, max: number, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => draft.change({ [key]: e.target.value })} slotProps={{ htmlInput: { maxLength: max } }} {...more} />;
++  return (
++    <Card>
++      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
++        <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
++        <BranchPick label={t.branch} value={v.branchId} onChange={(branchId) => draft.change({ branchId })} only={prayer ? (b) => b.pastor : undefined} />
++        {!prayer && field("title", t.title, 120)}
++        {field("body", prayer ? t.prayerBody : t.body, 4000, { multiline: true, minRows: 4 })}
++        {field("name", t.nameFree, 120, { autoComplete: "name" })}
++        {prayer ? field("phone", t.phone, 30, { type: "tel", autoComplete: "tel", helperText: t.phoneHelp }) : <FormControlLabel control={<Checkbox checked={v.showName} onChange={(e) => draft.change({ showName: e.target.checked })} />} label={t.showName} />}
++        <FormControlLabel sx={{ display: "flex", alignItems: "flex-start", my: 1.5, "& .MuiCheckbox-root": { mt: -1 } }} control={<Checkbox checked={agree} onChange={(e) => setAgree(e.target.checked)} />} label={prayer ? words.prayer : words.testimony} />
++        <Button type="submit" fullWidth size="large" variant="contained" startIcon={<SendRounded />} disabled={busy}>{prayer ? t.sendPrayer : t.sendTestimony}</Button>
++        <Said notice={notice} />
++      </Box>
++    </Card>
++  );
++};
++
++/** What this phone sent, so it can be taken back. The words themselves are not kept here. */
++export const SentNotes: React.FC<{ items: Sent[]; onGone: (id: string) => void }> = ({ items, onGone }) => {
++  const { busy, notice, run } = useWork();
++  if (!items.length) return null;
++  return (
++    <Card icon={SendRounded} title={t.sentTitle}>
++      {items.map((s) => <Box key={s.id} sx={{ display: "flex", alignItems: "center", gap: 1 }}><Typography sx={{ flex: 1 }}>{t.sentLine[s.kind](s.branch, s.on)}</Typography><Button color="error" disabled={busy} onClick={() => { if (window.confirm(t.takeBackQuestion)) void run(async () => { await cgmiPost("/public/notes/" + s.id + "/withdraw", {}); onGone(s.id); }); }}>{t.takeBack}</Button></Box>)}
++      <Said notice={notice} />
++    </Card>
++  );
++};
 diff --git a/src/cgmi/Welcome.tsx b/src/cgmi/Welcome.tsx
 new file mode 100644
-index 0000000..35124da
+index 0000000..895c6c2
 --- /dev/null
 +++ b/src/cgmi/Welcome.tsx
-@@ -0,0 +1,118 @@
+@@ -0,0 +1,132 @@
 +import React from "react";
 +import { useNavigate, useSearchParams } from "react-router-dom";
-+import { Alert, Autocomplete, Box, Button, Checkbox, CssBaseline, FormControlLabel, TextField, ThemeProvider, Typography } from "@mui/material";
++import { Alert, Box, Button, Checkbox, CssBaseline, FormControlLabel, TextField, ThemeProvider, Typography } from "@mui/material";
 +import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import AutoStoriesRounded from "@mui/icons-material/AutoStoriesRounded";
++import CelebrationRounded from "@mui/icons-material/CelebrationRounded";
 +import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
 +import LoginRounded from "@mui/icons-material/LoginRounded";
 +import TravelExploreRounded from "@mui/icons-material/TravelExploreRounded";
++import VolunteerActivismRounded from "@mui/icons-material/VolunteerActivismRounded";
 +import { useQuery } from "@tanstack/react-query";
 +import { PageHead } from "./BranchPage";
 +import { Brand } from "./Brand";
++import { BranchPick } from "./BranchPick";
 +import { cgmiGet, cgmiPost } from "./cgmiApi";
 +import { ColourCard, ColourCards, TONES } from "./ColourCard";
 +import { useDraft } from "./draft";
@@ -6670,15 +6929,19 @@ index 0000000..35124da
 +import { problem, Said, useSameId, useWork } from "./forms";
 +import { PinField } from "./PinField";
 +import { welcome as t } from "./textJoining";
++import { visitor } from "./textSermons";
++import { NoteForm, SentNotes, VisitorSermons, type Sent } from "./VisitorForms";
 +import { Card, cgmiTheme, color, Failed, Waiting } from "./ui";
 +
-+interface Branch { id: string; name: string; area: string }
 +interface Wording { version: string; agree: string; sms: string; whatsapp: string }
 +
 +/** The phone remembers which request is its own, so the answer can be shown here. */
 +const KEY = "cgmi-joining";
 +const saved = () => { try { return localStorage.getItem(KEY) || ""; } catch { return ""; } };
 +const keep = (id: string) => { try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY); } catch { /* then the branch tells them */ } };
++
++const SENT = "cgmi-sent";
++const sentBefore = (): Sent[] => { try { return JSON.parse(localStorage.getItem(SENT) || "[]"); } catch { return []; } };
 +
 +const Status: React.FC<{ id: string; onHide: () => void; onSignIn: () => void }> = ({ id, onHide, onSignIn }) => {
 +  const { data, isFetching, refetch } = useQuery<{ status: string; branch: string }, Error>({ queryKey: ["cgmi-joining", id], queryFn: () => cgmiGet("/public/join/" + id), retry: false }), { busy, notice, run } = useWork();
@@ -6699,13 +6962,11 @@ index 0000000..35124da
 +
 +const START = { branchId: "", firstName: "", lastName: "", phone: "", note: "" };
 +const Join: React.FC<{ onSent: (id: string) => void }> = ({ onSent }) => {
-+  const branches = useQuery<Branch[], Error>({ queryKey: ["cgmi-open-branches"], queryFn: () => cgmiGet("/public/branches"), retry: false }), wording = useQuery<Wording, Error>({ queryKey: ["cgmi-join-wording"], queryFn: () => cgmiGet("/public/join-wording"), retry: false });
++  const wording = useQuery<Wording, Error>({ queryKey: ["cgmi-join-wording"], queryFn: () => cgmiGet("/public/join-wording"), retry: false });
 +  const draft = useDraft("join", "new", () => START, (x) => Object.values(x).some(Boolean)), v = draft.value;
 +  // The PIN and the ticks are never kept on the phone.
 +  const [pin, setPin] = React.useState(""), [again, setAgain] = React.useState(""), [ticks, setTicks] = React.useState({ agree: false, sms: false, whatsapp: false }), { busy, notice, setNotice, run } = useWork(), sameId = useSameId();
-+  const failed = [branches, wording].find((q) => q.error && !q.data);
-+  if (failed) return <Failed error={failed.error!} retry={() => { void branches.refetch(); void wording.refetch(); }} />;
-+  if (!branches.data || !wording.data) return <Waiting />;
++  if (!wording.data) return wording.error ? <Failed error={wording.error} retry={() => void wording.refetch()} /> : <Waiting />;
 +  const words = wording.data;
 +  const send = () => {
 +    if (![v.branchId, v.firstName, v.lastName, v.phone].every((x) => x.trim())) { setNotice(problem(t.need)); return; }
@@ -6725,7 +6986,7 @@ index 0000000..35124da
 +    <Card>
 +      <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); if (!busy) send(); }}>
 +        <DraftNotice show={draft.restored} onClear={() => draft.clear()} />
-+        <Autocomplete options={branches.data} value={branches.data.find((b) => b.id === v.branchId) ?? null} getOptionLabel={(b) => b.name} getOptionKey={(b) => b.id} onChange={(_e, b) => draft.change({ branchId: b?.id ?? "" })} renderInput={(params) => <TextField {...params} margin="normal" label={t.branch} helperText={t.area} />} />
++        <BranchPick label={t.branch} value={v.branchId} onChange={(branchId) => draft.change({ branchId })} />
 +        <Box sx={{ display: "grid", gap: { sm: 1.5 }, gridTemplateColumns: { sm: "1fr 1fr" } }}>{field("firstName", t.first, { autoComplete: "given-name" })}{field("lastName", t.last, { autoComplete: "family-name" })}</Box>
 +        {field("phone", t.phone, { type: "tel", autoComplete: "tel" })}
 +        {field("note", t.note, { multiline: true, minRows: 2, helperText: t.noteHelp, slotProps: { htmlInput: { maxLength: 300 } } })}
@@ -6743,8 +7004,9 @@ index 0000000..35124da
 +
 +/** For people without an account. What they open is in the address, so the phone's back button works. */
 +export const Welcome: React.FC = () => {
-+  const navigate = useNavigate(), [params] = useSearchParams(), go = params.get("go"), [mine, setMine] = React.useState(saved);
-+  const open = (what: string) => navigate("/welcome" + (what && "?go=" + what)), signIn = () => navigate("/login" + (mine ? "?as=member" : "")), hide = () => { keep(""); setMine(""); };
++  const navigate = useNavigate(), [params] = useSearchParams(), go = params.get("go"), [mine, setMine] = React.useState(saved), [sent, setSent] = React.useState(sentBefore), [thanks, setThanks] = React.useState("");
++  const keepSent = (list: Sent[]) => { setSent(list); try { localStorage.setItem(SENT, JSON.stringify(list)); } catch { /* it was sent all the same */ } };
++  const open = (what: string) => { setThanks(""); navigate("/welcome" + (what && "?go=" + what)); }, signIn = () => navigate("/login" + (mine ? "?as=member" : "")), hide = () => { keep(""); setMine(""); };
 +  React.useEffect(() => { window.scrollTo(0, 0); }, [go]);
 +  return (
 +    <ThemeProvider theme={cgmiTheme}>
@@ -6758,12 +7020,19 @@ index 0000000..35124da
 +          {go && <Button startIcon={<ArrowBackRounded />} sx={{ mb: 1, ml: -1 }} onClick={() => open("")}>{t.back}</Button>}
 +          {go === "finder" && <><PageHead title={t.finder.title} /><Find /></>}
 +          {go === "join" && <><PageHead title={t.join.title} /><Join onSent={(id) => { keep(id); setMine(id); open(""); }} /></>}
++          {go === "sermons" && <><PageHead title={visitor.sermons.title} /><VisitorSermons /></>}
++          {(go === "prayer" || go === "testimony") && <><PageHead title={visitor[go].title} /><NoteForm key={go} kind={go === "prayer" ? "PRAYER" : "TESTIMONY"} onSent={(s) => { keepSent([s, ...sent].slice(0, 20)); open(""); setThanks(s.kind === "PRAYER" ? visitor.sentPrayer : visitor.sentTestimony); }} /></>}
 +          {!go && <>
++            {thanks && <Alert severity="success" sx={{ mb: 2 }}>{thanks}</Alert>}
 +            {mine && <Status id={mine} onHide={hide} onSignIn={signIn} />}
 +            <ColourCards>
 +              <ColourCard icon={TravelExploreRounded} back={TONES.teal} {...t.finder} onClick={() => open("finder")} />
 +              <ColourCard icon={HowToRegRounded} back={TONES.green} {...t.join} onClick={() => open("join")} />
++              <ColourCard icon={AutoStoriesRounded} back={TONES.purple} {...visitor.sermons} onClick={() => open("sermons")} />
++              <ColourCard icon={CelebrationRounded} back={TONES.orange} {...visitor.testimony} onClick={() => open("testimony")} />
++              <ColourCard wide icon={VolunteerActivismRounded} back={TONES.pink} {...visitor.prayer} onClick={() => open("prayer")} />
 +            </ColourCards>
++            <Box sx={{ mt: 2 }}><SentNotes items={sent} onGone={(id) => keepSent(sent.filter((s) => s.id !== id))} /></Box>
 +          </>}
 +        </Box>
 +      </Box>
@@ -6772,10 +7041,10 @@ index 0000000..35124da
 +};
 diff --git a/src/cgmi/cgmiApi.ts b/src/cgmi/cgmiApi.ts
 new file mode 100755
-index 0000000..6b59608
+index 0000000..23b7f18
 --- /dev/null
 +++ b/src/cgmi/cgmiApi.ts
-@@ -0,0 +1,33 @@
+@@ -0,0 +1,37 @@
 +import { UserHelper } from "@churchapps/apphelper";
 +
 +const root = import.meta.env.VITE_CGMI_CORE_URL || "http://localhost:4000";
@@ -6798,7 +7067,7 @@ index 0000000..6b59608
 +}
 +
 +const send = async (path: string, init?: RequestInit): Promise<Response> => {
-+  const response = await fetch(root + path, { signal: AbortSignal.timeout(init?.method ? 180000 : 30000), ...init, headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || ""), ...(init?.body ? { "Content-Type": "application/json" } : {}) } });
++  const response = await fetch(root + path, { signal: AbortSignal.timeout(init?.method ? 180000 : 30000), ...init, headers: { Authorization: "Bearer " + (UserHelper.currentUserChurch?.jwt || ""), ...(init?.body ? { "Content-Type": init.body instanceof Blob ? "application/octet-stream" : "application/json" } : {}) } });
 +  if (!response.ok) throw new CgmiError(response.status, (await response.json().catch(() => null))?.error || "Error");
 +  return response;
 +};
@@ -6806,6 +7075,10 @@ index 0000000..6b59608
 +export const cgmiGet = async <T>(path: string): Promise<T> => (await send(path)).json();
 +export const cgmiPost = async <T>(path: string, body?: unknown): Promise<T> => (await send(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) })).json();
 +export const cgmiPatch = async <T>(path: string, body: unknown): Promise<T> => (await send(path, { method: "PATCH", body: JSON.stringify(body) })).json();
++/** One piece of a recording. */
++export const cgmiSendBytes = async <T>(path: string, piece: Blob, signal: AbortSignal): Promise<T> => (await send(path, { method: "POST", body: piece, signal: AbortSignal.any([signal, AbortSignal.timeout(180000)]) })).json();
++/** A player opens this by itself, so the address holds its own permission. */
++export const mediaUrl = (link: string) => root + link;
 +/** For entries that can wait on the phone: gives up early on a dead connection, because sending again is safe. */
 +export const cgmiPostSoon = async <T>(path: string, body: unknown): Promise<T> => (await send(path, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(15000) })).json();
 +export const cgmiFile = async (path: string): Promise<Blob> => (await send(path)).blob();
@@ -7131,6 +7404,57 @@ index 0000000..a0a8c9d
 +  await cgmiPost("/notice-settings/devices/remove", { endpoint: now.endpoint });
 +  await now.unsubscribe();
 +};
+diff --git a/src/cgmi/sendFile.ts b/src/cgmi/sendFile.ts
+new file mode 100644
+index 0000000..a38c7f0
+--- /dev/null
++++ b/src/cgmi/sendFile.ts
+@@ -0,0 +1,45 @@
++import { CgmiError, cgmiPost, cgmiSendBytes } from "./cgmiApi";
++
++export type Kind = "AUDIO" | "VIDEO";
++export const MOST: Record<Kind, number> = { AUDIO: 100 * 1024 * 1024, VIDEO: 500 * 1024 * 1024 };
++interface Answer { received: number; done?: boolean; piece?: number }
++const TRIES = 40;
++
++/** Remembered on the phone, so choosing the same file again after a power cut goes on where it stopped. */
++const keyOf = (unit: string, kind: Kind, f: File) => ["cgmi-upload", unit, kind, f.size, f.lastModified, f.name].join(":");
++const read = (key: string) => { try { return localStorage.getItem(key); } catch { return null; } };
++const write = (key: string, id: string | null) => { try { if (id) localStorage.setItem(key, id); else localStorage.removeItem(key); } catch { /* then it starts again */ } };
++const pause = (ms: number, signal: AbortSignal) => new Promise<void>((resolve) => { const timer = window.setTimeout(resolve, ms); signal.addEventListener("abort", () => { window.clearTimeout(timer); resolve(); }, { once: true }); });
++
++/** Sends a recording piece by piece and waits out a lost connection. Returns its id. */
++export async function sendFile(file: File, kind: Kind, unit: string, signal: AbortSignal, onProgress: (received: number, waiting: boolean) => void): Promise<string> {
++  const key = keyOf(unit, kind, file), begin = (id: string) => cgmiPost<Answer>("/units/" + unit + "/sermon-files", { id, kind, bytes: file.size });
++  let id = read(key) || crypto.randomUUID(), state: Answer | null = null, failures = 0;
++  while (!signal.aborted) {
++    try {
++      if (!state) {
++        try { state = await begin(id); } catch (e) {
++          if (!(e instanceof CgmiError && e.status === 409)) throw e;
++          id = crypto.randomUUID(); // the earlier upload was used or cleared away
++          state = await begin(id);
++        }
++        write(key, id);
++      }
++      onProgress(state.received, false);
++      const next: Answer = await cgmiSendBytes<Answer>("/sermon-files/" + id + "/pieces/" + state.received, file.slice(state.received, state.received + (state.piece || 1024 * 1024)), signal);
++      state = { ...state, ...next };
++      failures = 0;
++      if (state.done) { write(key, null); onProgress(file.size, false); return id; }
++    } catch (e) {
++      if (signal.aborted) break;
++      // A clear "no" will not change by asking again. Anything else is the connection.
++      if (e instanceof CgmiError && e.status < 500 && e.status !== 429) { write(key, null); throw e; }
++      if (e instanceof CgmiError && e.status === 503) throw e;
++      if (++failures > TRIES) throw e;
++      onProgress(state?.received || 0, true);
++      await pause(Math.min(30_000, 1000 * 2 ** Math.min(failures, 5)), signal);
++      state = null; // ask how much arrived
++    }
++  }
++  throw new DOMException("stopped", "AbortError");
++}
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100755
 index 0000000..bbd9f67
@@ -7476,8 +7800,8 @@ index 0000000..0aefef5
 +  declined: "Declined. Their details have been deleted."
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
-new file mode 100755
-index 0000000..62478fa
+new file mode 100644
+index 0000000..eee58a9
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
 @@ -0,0 +1,206 @@
@@ -7534,7 +7858,7 @@ index 0000000..62478fa
 +    open: "Sermons",
 +    hint: "Listen, watch and read",
 +    add: "Add a sermon",
-+    search: "Search by title, preacher or Bible passage",
++    search: "Search by title, preacher, Bible passage or any word",
 +    title: "Title",
 +    preacher: "Preacher",
 +    scripture: "Bible passage",
@@ -7890,9 +8214,74 @@ index 0000000..d032455
 +    have: "Has now"
 +  }
 +};
+diff --git a/src/cgmi/textSermons.ts b/src/cgmi/textSermons.ts
+new file mode 100644
+index 0000000..2fcf482
+--- /dev/null
++++ b/src/cgmi/textSermons.ts
+@@ -0,0 +1,59 @@
++/** Wording for recordings, and for what visitors can hear and send. */
++export const recording = {
++  audio: "Audio recording",
++  video: "Video recording",
++  choose: { AUDIO: "Choose an audio file", VIDEO: "Choose a video file" },
++  most: { AUDIO: "MP3 is best. Up to 100 MB, about 100 minutes.", VIDEO: "MP4. Up to 500 MB. Video costs listeners a lot of data, so add audio too if you can." },
++  sending: (percent: number) => `Sending: ${percent}%. Keep this page open.`,
++  waiting: (percent: number) => `No connection. It will go on from ${percent}% by itself.`,
++  ready: (name: string) => `Ready: ${name}`,
++  has: "This sermon has a recording.",
++  replace: "Choose another file",
++  takeAway: "Remove it",
++  stop: "Stop",
++  tooBig: { AUDIO: "This file is over 100 MB. Save it as a smaller MP3.", VIDEO: "This file is over 500 MB. Save it as a smaller MP4." },
++  notYet: "Wait until the recording has been sent.",
++  stopped: "The connection was lost for too long. Choose the same file again and it will go on from where it stopped.",
++  everyone: "Let everyone find this sermon",
++  everyoneHelp: "People in every branch, and visitors without an account, can search for it and listen. Without this, only your own people can.",
++  shared: "For everyone",
++  listen: "Listen",
++  watch: "Watch",
++  close: "Close the player",
++  data: "Playing uses your data.",
++  failed: "This could not be played. Check your connection, then try again.",
++  retry: "Try again"
++};
++export const visitor = {
++  sermons: { title: "Sermons", note: "Search and listen, from any branch" },
++  testimony: { title: "Share a testimony", note: "Send it to the branch you choose" },
++  prayer: { title: "Ask for prayer", note: "Only the pastor will read it" },
++  search: "Search by title, preacher, Bible passage or any word",
++  none: "There are no sermons here yet.",
++  noneFound: "No sermon matches your search. Try other words.",
++  branch: "Which branch?",
++  name: "Your name",
++  nameFree: "Your name (optional)",
++  phone: "Your phone number (optional)",
++  phoneHelp: "Only if you would like the pastor to call you.",
++  prayerBody: "What should we pray for?",
++  title: "Title",
++  body: "Your testimony",
++  showName: "Show my name with it",
++  sendPrayer: "Send to the pastor",
++  sendTestimony: "Send to the church leaders",
++  need: { PRAYER: "Choose a branch and write your request.", TESTIMONY: "Choose a branch, and write a title and your testimony." },
++  needName: "Enter your name, or untick \"Show my name\".",
++  needAgree: "Please tick the box if you agree.",
++  sentPrayer: "Your prayer request has been sent. Only the pastor of that branch can read it.",
++  sentTestimony: "Thank you. A church leader will read it before anyone else can see it.",
++  sentTitle: "What you sent",
++  sentLine: { PRAYER: (branch: string, day: string) => `Prayer request to ${branch}, ${day}`, TESTIMONY: (branch: string, day: string) => `Testimony to ${branch}, ${day}` },
++  takeBack: "Take back",
++  takeBackQuestion: "Take this back? The words will be erased for good.",
++  fromVisitors: "From visitors",
++  pastorOnly: "Only you can read these. When you press Done, the words, name and number are erased.",
++  aVisitor: "A visitor",
++  done: "Done, erase it",
++  doneQuestion: "Have you finished with this request? It will be erased for good."
++};
 diff --git a/src/cgmi/textSignIn.ts b/src/cgmi/textSignIn.ts
 new file mode 100644
-index 0000000..ffbb3cc
+index 0000000..5c1c6d9
 --- /dev/null
 +++ b/src/cgmi/textSignIn.ts
 @@ -0,0 +1,50 @@
@@ -7905,7 +8294,7 @@ index 0000000..ffbb3cc
 +    pastor: { title: "Pastor", note: "Lead and care for your branch" },
 +    hq: { title: "HQ Admin", note: "All branches, with email and password" }
 +  },
-+  newHere: { title: "I'm new here", note: "Find a branch or ask to join. No account needed." },
++  newHere: { title: "I'm new here", note: "Sermons, prayer, branches near you, and joining" },
 +  back: "Back",
 +  hello: (name: string) => `Welcome back, ${name}`,
 +  phone: "Phone number",

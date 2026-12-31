@@ -23,7 +23,7 @@ after(async () => { await t.close(); await ca.close(); });
 describe("asking to become a member", () => {
   it("shows visitors only branches that are open", async () => {
     const r = await open("GET", "/public/branches");
-    assert.deepEqual(r.body.map((b: any) => Object.keys(b).sort()), [["area", "id", "name"], ["area", "id", "name"]]);
+    assert.deepEqual(r.body.map((b: any) => Object.keys(b).sort()), [["area", "id", "name", "pastor"], ["area", "id", "name", "pastor"]]);
     assert.equal((await open("GET", "/public/branch-finder")).status, 200);
     assert.equal((await open("GET", "/units")).status, 401);
     assert.equal((await open("POST", "/public/join", request({ branchId: t.units.c }))).status, 404, "a branch without ChurchApps");

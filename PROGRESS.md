@@ -112,7 +112,6 @@ Church leaders who saw the screens said they looked poor and unfriendly.
 - When someone refuses consent, the page says their details should be deleted. Deleting them is still done by hand in ChurchApps.
 - Adding one member or family by hand uses the normal ChurchApps screens, which do not ask for consent. Those people then appear under "Members without consent".
 - The import has not been tried with a file saved by Excel itself, or on a real phone.
-- Roles are given through the API only. There is no screen for it yet.
 - Giving a role in cgmi-core does not give the matching role in ChurchApps. Both must be done, and removed, separately.
 - A user with a ChurchApps role but no linked person record sees "No church found for user". Link the person when giving the role.
 - The leak test skips 81 routes that call outside services or hold shared content, and does not cover routes that search by POST. 14 routes gave errors for some requests, so they are only partly tested.
@@ -175,3 +174,14 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - 237 tests pass, including other branches, HQ, members writing to each other, children, and people who lost their role. One test found that a leader could write to someone outside the branch by using their id. Fixed before release.
 - **Known gaps:** no pictures or voice notes, no blocking or reporting of a person, and no group chat. Members need a sign-in with a role at the branch. The wording people agree to is a draft.
 - **Not checked:** on a real phone.
+
+## PIN sign-in, visitors and uploaded sermons (31/12/2026)
+
+- **Built:** an opening screen with cards for Member, Church Admin, Pastor, HQ Admin and "I'm new here". Phone number and PIN the first time on a phone, then only the PIN.
+- **Visitors, without an account:** branch finder, asking to join a branch, sermons that any branch shares with everyone, prayer requests and testimonies.
+- **Leaders:** Requests to join, starting PINs and a second role in Team and roles, audio and video upload for sermons.
+- 278 cgmi-core tests pass, including lockout, guessing at the same moment, wrong roles and branches, and links that have ended. Checked in a browser at phone width on a test copy, including an upload that lost its connection.
+- **Found by the checks and fixed:** choosing an easy new PIN five times locked the person out, recordings under 1 MB failed, and the browser labelled every upload wrongly.
+- **Known gaps:** phone numbers are not verified. Video has no full screen in the Android app yet. Recordings are not in the nightly backup. People who signed in with email keep that until they get a starting PIN. All new wording that people agree to is a draft.
+- **Not checked:** on a real phone, a real MP3 or MP4 file, and a large upload through the Pinggy link.
+- **Next:** the owner decides when the live demo changes to this version, then version 5 of the Android app, then "how branches operate".

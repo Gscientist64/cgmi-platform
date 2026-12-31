@@ -229,3 +229,19 @@ Also found:
 - **Messages cannot be edited or deleted.** Whoever runs the server can still read the database, so the wording says "in the app". How long to keep chats is a question for the lawyer.
 - **Ticks:** one is sent, two are delivered, two in blue are read. Delivered means the other person's app has fetched the news of it, which it does within 30 seconds while open. A pop-up on a closed app does not count, because Firebase does not tell us.
 - **New messages are fetched every 4 seconds** while a chat is open. No new service to run.
+
+## 012: PIN sign-in, visitors and uploaded sermons (31/12/2026)
+
+- **Phone number and PIN the first time on a phone, only the PIN after that.** Members use 4 digits. Pastors, church admins, finance officers and follow-up workers use 6. HQ and overseers keep email and password, because they reach many branches. All chosen by the owner, except that finance and follow-up also use 6.
+- **A PIN alone was refused as an idea:** with 10,000 possible PINs, a stranger would soon hit somebody's.
+- **ChurchApps is not changed for this.** cgmi-core checks the PIN, then signs a five-minute pass that ChurchApps accepts in exchange for its own sign-in (`cgmi-core/src/signin/routes.ts`).
+- **Wrong PINs:** 5 tries, then a wait of 15 minutes, then 1 hour, then a day each time. A remembered phone has its own count, so a stranger cannot lock the owner out of their own phone.
+- **PINs are stored with a slow hash,** mixed with ChurchApps' signing key, which is outside the database. If that key is ever replaced, everyone needs a new PIN.
+- **Nobody else learns a person's PIN.** Whoever resets it gets a starting PIN that works for 7 days and only lets the person choose their own. Church admins and pastors reset members and workers. Only HQ resets pastors and church admins.
+- **Closing the app ends a PIN sign-in.** Only the remembered phone stays, in a cookie that page scripts cannot read.
+- **Asking to join:** the person chooses a PIN when asking, and it works only after a leader of that branch approves. Phone numbers are not verified, so leaders are told to call people they do not know. The account gets an address that cannot receive email, because ChurchApps needs one.
+- **Every open branch's name is public,** so visitors can choose one. Until now only branches that chose to be listed were.
+- **Visitors' prayer requests are read only by the pastor of that branch,** and erased when the pastor is done. Testimonies show to the branch after a leader approves.
+- **Recordings are kept on our own server,** up to 100 MB for audio and 500 MB for video, sent in pieces of 1 MB. The server does not convert them: that needs a new program and a strong computer.
+- **Links to recordings end after 6 hours, and there is no download button.** This stops ordinary saving, not a determined person.
+- **Recordings are not in the nightly backup.** They are too large for it. The church must keep its originals.

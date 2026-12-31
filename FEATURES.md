@@ -13,10 +13,14 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | Branch transfer | 2 |
 | Announcements and events feed | built 30/12/2026 |
 | Sermons: notes, links to audio and video | built 30/12/2026 |
-| Sermons: our own audio files, downloads, low-data mode | 2 |
+| Sermons: our own audio and video files, played in the app | built 31/12/2026 |
+| Sermons: downloads, low-data mode | 2 |
 | Giving history, pledges, projects | 2 |
 | Prayer requests: pastor only, leaders, team, or the whole branch | built 30/12/2026 |
-| Branch finder, for people who are signed in | built 30/12/2026 |
+| Branch finder, with or without an account | built 31/12/2026 |
+| Sign in with phone number and PIN | built 31/12/2026 |
+| Visitors: ask to join a branch, search shared sermons, ask for prayer, send a testimony | built 31/12/2026 |
+| Visitors: donate to a branch | 2 |
 | Event "I will come" button | built 30/12/2026 |
 | Event registration and tickets | 2 |
 | Groups, house fellowships, departments | 2 |

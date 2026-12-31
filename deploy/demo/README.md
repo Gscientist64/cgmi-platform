@@ -19,12 +19,14 @@ cd C:\cgmi_3\deploy\demo
 .\demo reset     # throws the demo data away and makes a new set, with new passwords
 ```
 
-Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (demo)** after signing in.
+Sign-ins are in `run\SIGN-INS.txt`. Choose a card on the opening screen: HQ uses email and password, everyone else a phone number and PIN. After that, the same phone or browser asks only for the PIN. For HQ, tap **CGMI Benin Central (demo)** after signing in the first time.
 
 - The address is different every time, and works only while the laptop is on and connected.
 - The link comes from **Pinggy**, or from localhost.run if Pinggy fails. To choose the second one: `.\demo link localhost.run`. Both are free and need no account. localhost.run was too slow to open the app on 30/12/2026, so count on Pinggy only. Cloudflare's free links did not work here on 30/12/2026.
 - A free Pinggy link **closes after 60 minutes**. Its first page is a caution that also shows this laptop's internet address: tap **Enter site**. Send the link only to people trying the demo.
 - These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
+- The link is a new web address each time, so phones forget who they are and ask for the phone number again.
+- Five wrong PINs lock that number for 15 minutes. To unlock it, open Team and roles and make a new starting PIN.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
 - SMS, WhatsApp broadcasts and email are in practice mode. Nothing is sent.
 - **Pop-up notifications can be real.** They are on when `run\.env` has `MESSAGING_LIVE=true`, `MESSAGING_CHANNELS=push` and the two `VAPID` keys. They work in Chrome on a phone, and in the Android test app from version 5 when `FIREBASE_KEY` is set too.
@@ -86,3 +88,11 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 4. **Finance:** open Expenses and ask for one. **Church admin:** approve it. Point out that nobody can approve their own.
 5. **Finance:** open Accounts, then Statements and Budget.
 6. **HQ:** open Accounts. Every branch is side by side.
+
+## Five minutes: a newcomer
+
+1. **On a phone:** open the app and tap **I'm new here**. Show the branch finder, then **Sermons**: search for "hope" and press Listen.
+2. **Become a member:** choose CGMI Benin Central, fill in an invented name and number, and choose a PIN.
+3. **Church admin:** open Requests to join and approve it.
+4. **On the phone:** tap Check again, then sign in with the new PIN.
+5. **Church admin:** open Sermons, add one and choose a short MP3. Publish it with the notice ticked.

@@ -23,7 +23,7 @@ export function publicRoutes(pool: pg.Pool, jwtSecret: string): Router {
   router.get("/public/branch-finder", finder(pool));
   /** Every open branch, by name, so that people can choose one. */
   router.get("/public/branches", async (_req, res) => {
-    res.json((await pool.query("SELECT b.id, b.name, a.name AS area FROM units b JOIN units a ON a.id = b.parent_id WHERE b.level = 'BRANCH' AND b.active AND b.churchapps_church_id IS NOT NULL ORDER BY b.name")).rows);
+    res.json((await pool.query("SELECT b.id, b.name, a.name AS area, EXISTS (SELECT 1 FROM role_assignments ra JOIN users p ON p.id = ra.user_id WHERE ra.unit_id = b.id AND ra.role = 'BRANCH_PASTOR' AND ra.revoked_at IS NULL AND NOT p.disabled) AS pastor FROM units b JOIN units a ON a.id = b.parent_id WHERE b.level = 'BRANCH' AND b.active AND b.churchapps_church_id IS NOT NULL ORDER BY b.name")).rows);
   });
   router.get("/public/join-wording", (_req, res) => { res.json({ version: JOIN_VERSION, agree: JOIN_WORDING, sms: WORDING.SMS, whatsapp: WORDING.WHATSAPP }); });
 

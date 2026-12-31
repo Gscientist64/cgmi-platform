@@ -127,7 +127,24 @@ await post(token, hqUnit, event(9, "17:00", "20:00", { title: "National night of
 await post(as.admin, benin, event(5, "09:00", "11:30", { title: "Youth breakfast", body: "Food, games and a short talk for ages 13 to 25.", place: "Church hall" }), true);
 await post(as.pastor, benin, event(16, "10:00", "13:00", { title: "Free health check", body: "Doctors from our church will check blood pressure and blood sugar.", place: "Church car park" }));
 await post(as.admin, benin, { title: "New service times", body: "From next Sunday, the first service starts at 8:00 and the second at 10:30." });
-for (const [weeks, at, who, title, preacher, scripture, notes] of [[1, benin, as.admin, "Hope that holds", "Pastor Demo", "Hebrews 6:19", "1. Hope is an anchor, not a wish.\n2. It holds when we cannot see.\n3. We hold on together."], [2, benin, as.admin, "Good neighbours", "Pastor Demo", "Luke 10:25-37", "Who needed you this week? Choose one person and call them today."], [3, hqUnit, token, "One church, many places", "Guest Speaker", "Ephesians 4:4-6", "A message for every branch about unity."]]) await call("POST", `${CG}/units/${at}/sermons`, who, { id: id(), title, preacher, preachedOn: sunday(weeks), scripture, notes, videoUrl: null, audioUrl: null, tellPeople: null });
+// A few quiet notes stand in for a recording, so that there is something to play.
+const tune = () => {
+  const rate = 8000, seconds = 30, b = Buffer.alloc(44 + rate * seconds * 2), notes = [262, 330, 392, 523, 392, 330];
+  b.write("RIFF", 0); b.writeUInt32LE(b.length - 8, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(b.length - 44, 40);
+  for (let i = 0; i < rate * seconds; i++) { const at = (i / rate) % 1; b.writeInt16LE(Math.round(6000 * Math.sin((2 * Math.PI * notes[Math.floor(i / rate) % 6] * i) / rate) * Math.sin(Math.PI * at)), 44 + i * 2); }
+  return b;
+};
+const record = async (who, at) => {
+  const file = id(), data = tune();
+  await call("POST", `${CG}/units/${at}/sermon-files`, who, { id: file, kind: "AUDIO", bytes: data.length });
+  const r = await fetch(`${base}${CG}/sermon-files/${file}/pieces/0`, { method: "POST", headers: { Authorization: "Bearer " + who, "Content-Type": "application/octet-stream" }, body: data });
+  if (!r.ok) throw new Error("recording: " + r.status);
+  return file;
+};
+for (const [weeks, at, who, title, preacher, scripture, notes] of [[1, benin, as.admin, "Hope that holds", "Pastor Demo", "Hebrews 6:19", "1. Hope is an anchor, not a wish.\n2. It holds when we cannot see.\n3. We hold on together."], [2, benin, as.admin, "Good neighbours", "Pastor Demo", "Luke 10:25-37", "Who needed you this week? Choose one person and call them today."], [3, hqUnit, token, "One church, many places", "Guest Speaker", "Ephesians 4:4-6", "A message for every branch about unity."]]) await call("POST", `${CG}/units/${at}/sermons`, who, { id: id(), title, preacher, preachedOn: sunday(weeks), scripture, notes, videoUrl: null, audioUrl: null, audioFile: await record(who, at), everyone: weeks !== 2, tellPeople: null });
+const noteWords = (await call("GET", CG + "/public/note-wording")).version, visitorSays = (o) => call("POST", CG + "/public/notes", null, { id: id(), branchId: benin, name: "Invented Visitor", phone: null, title: null, showName: false, agree: true, wordingVersion: noteWords, ...o });
+await visitorSays({ kind: "PRAYER", phone: phone(), body: "I am new in the city and looking for work. Please pray for me." });
+await visitorSays({ kind: "TESTIMONY", title: "Thank you for the welcome", body: "I visited last Sunday and three people greeted me by name.", showName: true });
 await call("POST", home + "/prayers", as.member, { id: id(), body: "Please pray for my exams next month.", circle: "BRANCH" });
 await call("POST", home + "/prayers", as.member, { id: id(), body: "Please pray with me about a family matter.", circle: "PASTOR" });
 await call("POST", home + "/prayers", as.usher, { id: id(), body: "Please pray for safe travel for our visiting team.", circle: "TEAM" });

@@ -46,6 +46,7 @@ services:
       CHURCHAPPS_API_URL: http://api:8084
       CHURCHAPPS_JWT_SECRET_FILE: /keys/jwt
       BACKUP_STATUS_FILE: /status/last-success
+      MEDIA_FOLDER: /recordings
       MESSAGING_LIVE: ${MESSAGING_LIVE:-}
       SMS_TEST_NUMBERS: ${SMS_TEST_NUMBERS:-}
       SMS_SENDER_ID: ${SMS_SENDER_ID:-}
@@ -72,7 +73,7 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       FIREBASE_KEY: ${FIREBASE_KEY:-}
-    volumes: ["keys:/keys:ro", "./status:/status:ro"]
+    volumes: ["keys:/keys:ro", "./status:/status:ro", "recordings:/recordings"]
     networks: [front, data]
     depends_on:
       migrate: { condition: service_completed_successfully }
@@ -118,6 +119,7 @@ volumes:
   api-data:
   api-content:
   keys:
+  recordings: # uploaded sermons. Not in the nightly backup: they are large, and the church keeps its own originals
   db-data:
   caddy-data:
   backup-work:

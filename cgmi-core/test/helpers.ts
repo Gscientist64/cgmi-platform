@@ -1,6 +1,9 @@
 // Each test file gets its own empty database on the local PostgreSQL, removed afterwards. Run npm run migrate once first. Invented data only.
 import { randomBytes } from "node:crypto";
+import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { SignJWT } from "jose";
 import pg from "pg";
 import { createApp } from "../src/app.ts";
@@ -28,7 +31,8 @@ export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(
   await migrate(at(ownerUrl));
   const owner = new pg.Pool({ connectionString: at(ownerUrl), max: 2 });
   const pool = new pg.Pool({ connectionString: at(required("DATABASE_URL")), max: 5 });
-  const server = createApp({ pool, jwtSecret: SECRET, churchAppsUrl, sms, notices, backupFile, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
+  const media = await mkdtemp(join(tmpdir(), "cgmi-media-"));
+  const server = createApp({ pool, jwtSecret: SECRET, mediaFolder: media, churchAppsUrl, sms, notices, backupFile, allowedOrigins: ["http://admin.test"] }).listen(0, "127.0.0.1");
   await new Promise((r) => server.once("listening", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -53,6 +57,7 @@ export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(
     for (let i = 0; i < 100 && (await admin.query("SELECT 1 FROM pg_stat_activity WHERE datname = $1", [name])).rowCount; i++) await new Promise((r) => setTimeout(r, 50));
     await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
     await admin.end();
+    await rm(media, { recursive: true, force: true });
   };
-  return { call, fetch: (path: string, init?: RequestInit) => fetch(base + path, init), owner, pool, hqToken, unit, grant, units: { hq, nigeria, south, north, a, b, c }, close };
+  return { media, call, fetch: (path: string, init?: RequestInit) => fetch(base + path, init), owner, pool, hqToken, unit, grant, units: { hq, nigeria, south, north, a, b, c }, close };
 }

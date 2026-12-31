@@ -34,7 +34,11 @@ Reviewed on 29/12/2026, on the full production setup running on one computer wit
 ## Accepted for now
 
 - **Photos open for anyone who has the exact link.** The links contain random IDs and cannot be listed. Do not upload photos of children until this is solved.
-- **A stolen, unlocked phone stays signed in.** ChurchApps renews a sign-in for up to 30 days after it ends. Removing the person's role stops access to CGMI data at once, and to ChurchApps data within an hour.
+- **A 4-digit PIN is weaker than a password.** Limits on wrong tries make guessing one person's PIN take years, but someone who watches it being typed and has the phone, or knows the number, gets in. Members see only their own branch's news and their own things.
+- **Phone numbers are not verified,** because there is no SMS account yet. The leader who approves a request must know the person.
+- **Whoever gives a starting PIN could use it first.** It is in the record of changes, and the person then finds that it no longer works.
+- **A branch that gives a role to an existing account** can then give that account a PIN. Accounts that ever worked for HQ are left out. Accounts with extra rights given directly in ChurchApps are not detected.
+- **A stolen, unlocked phone stays signed in** for people who use email, and while the app is open for people who use a PIN. ChurchApps renews a sign-in for up to 30 days after it ends. Removing the person's role stops access to CGMI data at once, and to ChurchApps data within an hour.
 - Passwords need only 6 characters, a ChurchApps rule. HQ admins must use two-step sign-in.
 - Two-step sign-in is each person's choice (Profile page). Nothing forces it yet.
 - Emails leave through an outside email service, which will see names and addresses.
@@ -44,6 +48,7 @@ Reviewed on 29/12/2026, on the full production setup running on one computer wit
 
 - A real server: firewall, certificate, and whether password limits see each visitor's own address
 - Password reset and invitations by email
+- The visitor pages and PIN sign-in from outside, on a real server. Limits count each visitor's address, and through a demo link everybody shares one
 - An independent review by someone else
 
 ## Before any real member data goes in

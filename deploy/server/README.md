@@ -41,6 +41,7 @@ Then put the email settings in `.env` and run `sudo docker compose -f production
 
 - Every night at 01:30 Lagos time. If the server was off, the backup runs when it is back on.
 - Kept on the server: 7 daily and 4 weekly, in `/opt/cgmi/backups`.
+- **Uploaded sermons are not in the backup,** because they are too large. After a restore, sermons keep their words but not their recordings. Keep the originals.
 - **Copy them to your computer as well.** If the server is lost, its copies are lost too. The files are encrypted:
 
 ```sh

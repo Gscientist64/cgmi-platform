@@ -13,7 +13,9 @@ import { memberRoutes } from "./members/routes.ts";
 import { reportRoutes } from "./reports/routes.ts";
 import { chatRoutes } from "./chat/routes.ts";
 import { careRoutes } from "./care/routes.ts";
-import { feedRoutes } from "./feed/routes.ts";
+import { publicNoteRoutes, visitorNoteRoutes } from "./care/visitors.ts";
+import { feedRoutes, publicSermonRoutes } from "./feed/routes.ts";
+import { SermonFiles } from "./feed/sermon-files.ts";
 import { moneyRoutes } from "./money/routes.ts";
 import type { NoticeSetup } from "./notices/provider.ts";
 import { appMessageRoutes } from "./notices/app-messages.ts";
@@ -34,8 +36,8 @@ const unitChange = z.strictObject({ name: name.optional(), active: z.boolean().o
 const newAssignment = z.strictObject({ churchappsUserId: z.string().trim().min(1).max(64), displayName: name, unitId: uuid, role: z.enum(ROLES) });
 const auditQuery = z.object({ branchId: uuid.optional(), before: z.coerce.number().int().positive().optional(), limit: z.coerce.number().int().min(1).max(200).default(50) });
 
-export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; notices: NoticeSetup; /** ChurchApps can send invitations. */ mailReady?: boolean; allowedOrigins: string[]; /** Holds the time of the last good backup. */ backupFile?: string }) {
-  const { pool } = options;
+export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchAppsUrl: string; sms: SmsSetup; notices: NoticeSetup; /** ChurchApps can send invitations. */ mailReady?: boolean; allowedOrigins: string[]; /** Holds the time of the last good backup. */ backupFile?: string; /** Where uploaded sermons are kept. */ mediaFolder: string }) {
+  const { pool } = options, files = new SermonFiles(pool, options.mediaFolder, options.jwtSecret);
   const app = express();
   app.disable("x-powered-by");
   app.use((req, res, next) => {
@@ -50,6 +52,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.get("/gate", gate(pool, options.jwtSecret)); // for the web server only, which does not pass this address on from outside
   app.use(signInRoutes(pool, options.jwtSecret));
   app.use(publicRoutes(pool, options.jwtSecret));
+  app.use(publicSermonRoutes(pool, files));
+  app.use(publicNoteRoutes(pool));
 
   app.use(authenticate(pool, options.jwtSecret));
   app.use(/^\/branches\/[^/]+\/member-imports/, express.json({ limit: "1mb" })); // files of up to 1,000 members
@@ -154,8 +158,10 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(messageRoutes(pool, options.churchAppsUrl, options.sms));
   app.use(phonebookRoutes(pool, options.churchAppsUrl));
   app.use(appMessageRoutes(pool, options.notices));
-  app.use(feedRoutes(pool));
+  app.use(feedRoutes(pool, files));
+  app.use(files.routes());
   app.use(careRoutes(pool));
+  app.use(visitorNoteRoutes(pool));
   app.use(chatRoutes(pool, options.churchAppsUrl));
   app.use(placeRoutes(pool));
   app.use(moneyRoutes(pool));

@@ -5,6 +5,7 @@ import { CAN, HttpError, requireOpenUnit } from "../access.ts";
 import { audit, transaction } from "../db.ts";
 import { today } from "../members/check.ts";
 import { audience, notify } from "../notices/notify.ts";
+import type { SermonFiles } from "./sermon-files.ts";
 
 const id = z.uuid(), version = z.number().int().positive();
 const time = z.iso.datetime({ offset: true });
@@ -14,14 +15,38 @@ const text = (max: number) => z.string().trim().min(1).max(max);
 const tell = z.number().int().min(0).nullable();
 const post = { title: text(120), body: z.string().trim().max(4000), startsAt: time.nullable(), endsAt: time.nullable(), place: text(200).nullable() };
 const newPost = z.strictObject({ id, kind: z.enum(["ANNOUNCEMENT", "EVENT"]), ...post, tellPeople: tell });
-const sermon = { title: text(160), preacher: text(120), preachedOn: z.iso.date(), scripture: text(200).nullable(), notes: z.string().trim().max(20_000), videoUrl: link.nullable(), audioUrl: link.nullable() };
+const sermon = { title: text(160), preacher: text(120), preachedOn: z.iso.date(), scripture: text(200).nullable(), notes: z.string().trim().max(20_000), videoUrl: link.nullable(), audioUrl: link.nullable(), audioFile: id.nullable().optional(), videoFile: id.nullable().optional(), everyone: z.boolean().optional() };
 const newSermon = z.strictObject({ id, ...sermon, tellPeople: tell });
 
 const VIEW = "unit_id IN (SELECT units_in_view($1))";
 const POST = `p.id, p.unit_id AS "unitId", un.name AS "unitName", p.kind, p.title, p.body, p.starts_at AS "startsAt", p.ends_at AS "endsAt", p.place, p.version, p.created_at AS "createdAt",
   p.unit_id IN (SELECT allowed_units($1, $2)) AS "canEdit",
   (SELECT count(*)::int FROM event_replies r WHERE r.post_id = p.id AND r.coming) AS coming, (SELECT r.coming FROM event_replies r WHERE r.post_id = p.id AND r.user_id = $1) AS "iAmComing"`;
-const SERMON = `s.id, s.unit_id AS "unitId", un.name AS "unitName", s.title, s.preacher, s.preached_on::text AS "preachedOn", s.scripture, s.notes, s.video_url AS "videoUrl", s.audio_url AS "audioUrl", s.version,
+/** Everyone here may find it, in any branch, with or without an account. */
+const FOR_ALL = "EXISTS (SELECT 1 FROM sermon_reach r WHERE r.sermon_id = s.id AND r.everyone)";
+const DETAILS = `s.id, un.name AS "unitName", s.title, s.preacher, s.preached_on::text AS "preachedOn", s.scripture, s.notes, s.video_url AS "videoUrl", s.audio_url AS "audioUrl",
+  (SELECT f.id FROM sermon_files f WHERE f.sermon_id = s.id AND f.kind = 'AUDIO' AND f.removed_at IS NULL) AS "audioFile", (SELECT f.id FROM sermon_files f WHERE f.sermon_id = s.id AND f.kind = 'VIDEO' AND f.removed_at IS NULL) AS "videoFile"`;
+/** Every word must appear somewhere. $n is the list of words. */
+const MATCHES = (n: string) => `NOT EXISTS (SELECT 1 FROM unnest(${n}::text[]) w WHERE strpos(lower(concat_ws(' ', s.title, s.preacher, s.scripture, s.notes, un.name)), w) = 0)`;
+const wordsOf = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 10);
+const search = z.object({ q: z.string().trim().max(100).default("") });
+
+/** Sermons for people without an account. */
+export function publicSermonRoutes(pool: pg.Pool, files: SermonFiles): Router {
+  const router = express.Router(), OPEN = `s.removed_at IS NULL AND un.active AND ${FOR_ALL}`;
+  router.get("/public/sermons", async (req, res) => {
+    res.json((await pool.query(`SELECT ${DETAILS} FROM sermons s JOIN units un ON un.id = s.unit_id WHERE ${OPEN} AND ${MATCHES("$1")} ORDER BY s.preached_on DESC, s.created_at DESC LIMIT 60`, [wordsOf(search.parse(req.query).q)])).rows);
+  });
+  router.get("/public/sermons/:id/play", async (req, res) => {
+    const sermonId = id.parse(req.params.id);
+    if (!(await pool.query(`SELECT 1 FROM sermons s JOIN units un ON un.id = s.unit_id WHERE s.id = $1 AND ${OPEN}`, [sermonId])).rowCount) throw new HttpError(404, "Not found.");
+    res.json(await files.links(sermonId));
+  });
+  router.get("/sermon-media/:id/:until/:signature", files.serve);
+  return router;
+}
+
+const SERMON = `${DETAILS}, s.unit_id AS "unitId", s.version, ${FOR_ALL} AS everyone,
   s.unit_id IN (SELECT allowed_units($1, $2)) AS "canEdit"`;
 
 function check(p: { kind: string; startsAt: string | null; endsAt: string | null; place: string | null }) {
@@ -30,7 +55,7 @@ function check(p: { kind: string; startsAt: string | null; endsAt: string | null
   if (p.startsAt && p.endsAt && Date.parse(p.endsAt) <= Date.parse(p.startsAt)) throw new HttpError(400, "The event must end after it starts.");
 }
 
-export function feedRoutes(pool: pg.Pool): Router {
+export function feedRoutes(pool: pg.Pool, files: SermonFiles): Router {
   const router = express.Router();
   const publishers = (userId: string) => pool.query("SELECT id, name, level FROM units WHERE active AND id IN (SELECT allowed_units($1, $2)) ORDER BY unit_rank(level), name", [userId, CAN.publish]).then((r) => r.rows);
   /** The row, if the user may see it; refused if they may only read it. */
@@ -94,13 +119,23 @@ export function feedRoutes(pool: pg.Pool): Router {
   });
 
   router.get("/sermons", async (req, res) => {
-    const { q } = z.object({ q: z.string().trim().max(100).default("") }).parse(req.query);
+    const { q } = search.parse(req.query);
     const [items, canPublish] = await Promise.all([
-      pool.query(`SELECT ${SERMON} FROM sermons s JOIN units un ON un.id = s.unit_id WHERE s.removed_at IS NULL AND s.${VIEW} AND ($3 = '' OR strpos(lower(concat_ws(' ', s.title, s.preacher, s.scripture)), lower($3)) > 0) ORDER BY s.preached_on DESC, s.created_at DESC LIMIT 60`, [req.user.id, CAN.publish, q]),
+      pool.query(`SELECT ${SERMON} FROM sermons s JOIN units un ON un.id = s.unit_id WHERE s.removed_at IS NULL AND (s.${VIEW} OR (un.active AND ${FOR_ALL})) AND ${MATCHES("$3")} ORDER BY s.preached_on DESC, s.created_at DESC LIMIT 60`, [req.user.id, CAN.publish, wordsOf(q)]),
       publishers(req.user.id)
     ]);
     res.json({ canPublish, items: items.rows });
   });
+  router.get("/sermons/:id/play", async (req, res) => {
+    const sermonId = id.parse(req.params.id);
+    if (!(await pool.query(`SELECT 1 FROM sermons s JOIN units un ON un.id = s.unit_id WHERE s.id = $2 AND s.removed_at IS NULL AND (s.${VIEW} OR (un.active AND ${FOR_ALL}))`, [req.user.id, sermonId])).rowCount) throw new HttpError(404, "Not found.");
+    res.json(await files.links(sermonId));
+  });
+  /** Its files and who may find it. Returns files to erase afterwards. */
+  const extras = async (db: pg.ClientBase, sermonId: string, unitId: string, userId: string, b: { audioFile?: string | null; videoFile?: string | null; everyone?: boolean }) => {
+    if (b.everyone !== undefined) await db.query("INSERT INTO sermon_reach (sermon_id, everyone) VALUES ($1,$2) ON CONFLICT (sermon_id) DO UPDATE SET everyone = $2", [sermonId, b.everyone]);
+    return files.attach(db, sermonId, unitId, userId, { AUDIO: b.audioFile, VIDEO: b.videoFile });
+  };
   const notFuture = (d: string) => { if (d > today()) throw new HttpError(400, "The date is in the future."); };
   router.post("/units/:unitId/sermons", async (req, res) => {
     const unitId = id.parse(req.params.unitId), unit = await requireOpenUnit(pool, req.user, unitId, CAN.publish), b = newSermon.parse(req.body);
@@ -111,7 +146,8 @@ export function feedRoutes(pool: pg.Pool): Router {
         if ((await db.query("SELECT 1 FROM sermons WHERE id = $1 AND unit_id = $2 AND created_by = $3", [b.id, unitId, req.user.id])).rowCount) return 200;
         throw new HttpError(409, "This already exists.");
       }
-      await audit(db, { actorId: req.user.id, action: "sermon.published", entity: "sermon", entityId: b.id, branchId: branchOf(unit.level, unitId), after: row });
+      await audit(db, { actorId: req.user.id, action: "sermon.published", entity: "sermon", entityId: b.id, branchId: branchOf(unit.level, unitId), after: { ...row, everyone: !!b.everyone, audioFile: b.audioFile, videoFile: b.videoFile } });
+      await extras(db, b.id, unitId, req.user.id, b);
       if (b.tellPeople !== null) { await checkAudience(db, unitId, req.user.id, b.tellPeople); await notify(db, { unitId, title: "New sermon: " + b.title, body: b.preacher + (b.scripture ? ", " + b.scripture : ""), link: "cgmi/sermons", by: req.user.id }); }
       return 201;
     });
@@ -120,22 +156,26 @@ export function feedRoutes(pool: pg.Pool): Router {
   router.patch("/sermons/:id", async (req, res) => {
     const sermonId = id.parse(req.params.id), b = z.strictObject({ version, ...sermon }).parse(req.body);
     notFuture(b.preachedOn);
-    await transaction(pool, async (db) => {
+    const gone = await transaction(pool, async (db) => {
       const before = await editable("sermons", req.user.id, db, sermonId);
       if (before.version !== b.version) throw new HttpError(409, "Someone else has just changed this. Check it, then try again.");
       const after = (await db.query("UPDATE sermons SET title = $2, preacher = $3, preached_on = $4, scripture = $5, notes = $6, video_url = $7, audio_url = $8, version = version + 1 WHERE id = $1 RETURNING title, preacher, preached_on::text, scripture, video_url, audio_url", [sermonId, b.title, b.preacher, b.preachedOn, b.scripture, b.notes, b.videoUrl, b.audioUrl])).rows[0];
-      await audit(db, { actorId: req.user.id, action: "sermon.changed", entity: "sermon", entityId: sermonId, branchId: branchOf(before.level, before.unit_id), before: { title: before.title, preacher: before.preacher, preached_on: before.preached_on, scripture: before.scripture, video_url: before.video_url, audio_url: before.audio_url }, after });
+      await audit(db, { actorId: req.user.id, action: "sermon.changed", entity: "sermon", entityId: sermonId, branchId: branchOf(before.level, before.unit_id), before: { title: before.title, preacher: before.preacher, preached_on: before.preached_on, scripture: before.scripture, video_url: before.video_url, audio_url: before.audio_url }, after: { ...after, everyone: b.everyone, audioFile: b.audioFile, videoFile: b.videoFile } });
+      return extras(db, sermonId, before.unit_id, req.user.id, b);
     });
+    await files.erase(gone);
     res.json({ id: sermonId });
   });
 
   for (const [path, table, entity] of [["/posts/:id/remove", "posts", "post"], ["/sermons/:id/remove", "sermons", "sermon"]] as const) router.post(path, async (req, res) => {
     const rowId = id.parse(req.params.id);
-    await transaction(pool, async (db) => {
+    const gone = await transaction(pool, async (db) => {
       const before = await editable(table, req.user.id, db, rowId);
       await db.query(`UPDATE ${table} SET removed_at = now(), removed_by = $2 WHERE id = $1`, [rowId, req.user.id]);
       await audit(db, { actorId: req.user.id, action: entity + ".removed", entity, entityId: rowId, branchId: branchOf(before.level, before.unit_id), before: { title: before.title } });
+      return entity === "sermon" ? files.attach(db, rowId, before.unit_id, req.user.id, { AUDIO: null, VIDEO: null }) : [];
     });
+    await files.erase(gone);
     res.json({ id: rowId });
   });
   return router;

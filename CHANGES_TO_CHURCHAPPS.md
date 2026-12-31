@@ -58,6 +58,13 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 - `push.ts` asks the Android app, from version 5, to show pop-ups. Browsers work as before.
 - `ChatPage.tsx` and `textChat.ts`: the chat pages, one route in `src/Authenticated.tsx`, and a chat button in `Shell.tsx`.
 
+**14. Opening screen, visitors and recordings (31/12/2026)**
+
+- `src/Login.tsx` shows our opening screen (`src/cgmi/SignIn.tsx`) first. The ChurchApps form appears for HQ, and finishes the sign-in after a PIN. `src/Logout.tsx` also clears a PIN sign-in.
+- `src/ControlPanel.tsx`: one public route, `/welcome`. `src/Authenticated.tsx`: one route, `/cgmi/joining`.
+- New files in `src/cgmi/`: `ColourCard`, `PinField`, `pass`, `Welcome`, `VisitorForms`, `BranchPick`, `JoiningPage`, `SermonCard`, `Recording`, `sendFile`, and wording in `textSignIn.ts`, `textJoining.ts` and `textSermons.ts`.
+- `TeamPage` gives starting PINs and a second role.
+
 **Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 
 **Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.

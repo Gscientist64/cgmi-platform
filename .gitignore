@@ -6,3 +6,4 @@ node_modules/
 backups/
 deploy/dist/
 deploy/demo/run/
+cgmi-core/media/

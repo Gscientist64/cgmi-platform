@@ -26,6 +26,8 @@ Church admin account and team page, expenses with approval, news and events, ser
 
 On 31/12/2026: phonebooks, WhatsApp broadcasts through the official API, and in-app notifications from the Messages page. Then pop-ups in the Android app, and one-to-one chat with the church admin and the pastor.
 
+Also on 31/12/2026: sign-in with a phone number and PIN, a welcome page for people without an account (branch finder, asking to join, sermons, prayer requests, testimonies), and uploaded sermons. Donations from visitors stay in MVP 2.
+
 ## Not in the MVP
 
 Livestream, Bible reader, payroll, store, courses, children's check-in, rosters, app store release, multi-currency, a custom projection app.
