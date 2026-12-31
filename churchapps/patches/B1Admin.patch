@@ -3856,10 +3856,10 @@ index 0000000..0399fd9
 +};
 diff --git a/src/cgmi/FinderPage.tsx b/src/cgmi/FinderPage.tsx
 new file mode 100755
-index 0000000..ae11611
+index 0000000..6cda91d
 --- /dev/null
 +++ b/src/cgmi/FinderPage.tsx
-@@ -0,0 +1,114 @@
+@@ -0,0 +1,125 @@
 +import React from "react";
 +import { Alert, Box, Button, Checkbox, FormControlLabel, InputAdornment, TextField, Typography } from "@mui/material";
 +import CallRounded from "@mui/icons-material/CallRounded";
@@ -3872,6 +3872,7 @@ index 0000000..ae11611
 +import { BranchPage, PageHead } from "./BranchPage";
 +import { cgmiGet, cgmiPost } from "./cgmiApi";
 +import { problem, Said, useWork } from "./forms";
++import { CHURCH, distance, type Fix, position, readSpot, ROUGH, type Spot, USELESS } from "./position";
 +import { useMe } from "./Shell";
 +import { text } from "./text";
 +import { life } from "./textLife";
@@ -3880,27 +3881,18 @@ index 0000000..ae11611
 +const t = life.finder;
 +interface Details { address: string; city: string; state: string; phone: string | null; services: string; latitude: number | null; longitude: number | null }
 +interface Listed extends Details { name: string }
-+interface Spot { latitude: number; longitude: number }
 +
-+const position = () => new Promise<Spot>((resolve, reject) => {
-+  if (!navigator.geolocation) { reject(new Error("none")); return; }
-+  navigator.geolocation.getCurrentPosition((p) => resolve({ latitude: p.coords.latitude, longitude: p.coords.longitude }), reject, { timeout: 20000, maximumAge: 300000 });
-+});
-+/** Straight-line kilometres. Worked out here, so nobody's position leaves the phone. */
-+const distance = (a: Spot, b: Spot) => {
-+  const r = Math.PI / 180, h = Math.sin(((b.latitude - a.latitude) * r) / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(((b.longitude - a.longitude) * r) / 2) ** 2;
-+  return 12742 * Math.asin(Math.sqrt(h));
-+};
 +const spotOf = (b: Details): Spot | null => (b.latitude !== null && b.longitude !== null ? { latitude: b.latitude, longitude: b.longitude } : null);
 +const mapLink = (b: Listed) => "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(b.latitude !== null ? b.latitude + "," + b.longitude : [b.name, b.address, b.city, b.state].join(", "));
 +
 +const Find: React.FC = () => {
 +  const { data, error, refetch } = useQuery<Listed[], Error>({ queryKey: ["cgmi-finder"], queryFn: () => cgmiGet("/branch-finder"), retry: false });
-+  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Spot | null>(null), [state, setState] = React.useState<"" | "busy" | "failed">("");
-+  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch { setState("failed"); } };
++  const [q, setQ] = React.useState(""), [me, setMe] = React.useState<Fix | null>(null), [state, setState] = React.useState<"" | "busy" | "failed" | "denied">("");
++  const near = async () => { setState("busy"); try { setMe(await position()); setState(""); } catch (e) { setMe(null); setState((e as Error).message === "denied" ? "denied" : "failed"); } };
++  const from = me && me.metres <= USELESS ? me : null, rough = !!from && from.metres > ROUGH;
 +  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
 +  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-+  const found = data.filter((b) => words.every((w) => [b.name, b.address, b.city, b.state].join(" ").toLowerCase().includes(w))).map((b) => { const spot = spotOf(b); return { b, km: me && spot ? distance(me, spot) : null }; }).sort((x, y) => (me ? (x.km ?? Infinity) - (y.km ?? Infinity) : 0));
++  const found = data.filter((b) => words.every((w) => [b.name, b.address, b.city, b.state].join(" ").toLowerCase().includes(w))).map((b) => { const spot = spotOf(b); return { b, km: from && spot ? distance(from, spot) : null }; }).sort((x, y) => (from ? (x.km ?? Infinity) - (y.km ?? Infinity) : 0));
 +  return (
 +    <>
 +      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mb: 1 }}>
@@ -3908,7 +3900,8 @@ index 0000000..ae11611
 +        <Button size="large" variant="outlined" startIcon={<MyLocationRounded />} disabled={state === "busy"} onClick={() => void near()}>{state === "busy" ? t.nearBusy : t.near}</Button>
 +      </Box>
 +      <Typography sx={{ color: "text.secondary", fontSize: 13, mb: 2 }}>{t.nearHelp}</Typography>
-+      {state === "failed" && <Alert severity="info" sx={{ mb: 2 }}>{t.nearFailed}</Alert>}
++      {(state === "failed" || state === "denied") && <Alert severity="info" sx={{ mb: 2 }}>{state === "denied" ? t.nearDenied : t.nearFailed}</Alert>}
++      {state === "" && me && <Alert severity={!from || rough ? "warning" : "success"} sx={{ mb: 2 }}>{!from ? t.nearUseless : rough ? t.nearRough(me.metres) : t.nearGood(me.metres)}</Alert>}
 +      {found.length === 0 && <Card><Empty icon={ChurchRounded}>{data.length ? t.none : t.noneListed}</Empty></Card>}
 +      <Box sx={{ display: "grid", gap: { md: 2 }, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" } }}>
 +        {found.map(({ b, km }) => (
@@ -3917,7 +3910,8 @@ index 0000000..ae11611
 +              <IconBadge icon={ChurchRounded} />
 +              <Box sx={{ flex: 1, minWidth: 0 }}>
 +                <Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.3 }}>{b.name}</Typography>
-+                {km !== null && <Typography sx={{ color: color.brand, fontWeight: 600, fontSize: 14 }}>{t.away(km)}</Typography>}
++                {km !== null && <Typography sx={{ color: color.brand, fontWeight: 600, fontSize: 14 }}>{t.away(km, rough)}</Typography>}
++                {from && km === null && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{t.noPosition}</Typography>}
 +                <Typography>{b.address}, {b.city}, {b.state}</Typography>
 +                {b.services && <Typography sx={{ whiteSpace: "pre-wrap", color: "text.secondary", fontSize: 14, mt: 0.5 }}>{b.services}</Typography>}
 +                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1.5 }}>
@@ -3940,13 +3934,20 @@ index 0000000..ae11611
 +  const change = (next: Partial<Form>) => setV((old) => ({ ...old, ...next }));
 +  const save = () => {
 +    if (![v.address, v.city, v.state].every((x) => x.trim())) { setNotice(problem(t.need)); return; }
++    if (pin.trim()) { setNotice(problem(t.pinBad)); return; }
 +    void run(async () => {
 +      await cgmiPost("/branches/" + branchId + "/place", { listed: v.listed, address: v.address, city: v.city, state: v.state, phone: v.phone.trim() || null, services: v.services, latitude: v.spot?.latitude ?? null, longitude: v.spot?.longitude ?? null });
 +      await queryClient.invalidateQueries({ queryKey: ["cgmi-finder"] });
 +      setNotice({ severity: "success", message: text.saved });
 +    });
 +  };
-+  const here = async () => { try { change({ spot: await position() }); } catch { setNotice(problem(t.nearFailed)); } };
++  const [pin, setPin] = React.useState(""), [finding, setFinding] = React.useState(false);
++  const here = async () => {
++    setFinding(true); setNotice(null);
++    try { const f = await position(); if (f.metres > CHURCH) setNotice(problem(t.hereRough(f.metres))); else change({ spot: { latitude: f.latitude, longitude: f.longitude } }); } catch (e) { setNotice(problem((e as Error).message === "denied" ? t.nearDenied : t.nearFailed)); }
++    setFinding(false);
++  };
++  const typedPin = (typed: string) => { const spot = readSpot(typed); setPin(spot ? "" : typed); if (spot) change({ spot }); };
 +  const field = (key: "address" | "city" | "state" | "phone" | "services", label: string, more: object = {}) => <TextField fullWidth margin="normal" label={label} value={v[key]} onChange={(e) => change({ [key]: e.target.value })} {...more} />;
 +  return (
 +    <Box component="form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }}>
@@ -3955,9 +3956,19 @@ index 0000000..ae11611
 +      <Box sx={{ display: "grid", gap: { sm: 1.5 }, gridTemplateColumns: { sm: "1fr 1fr" } }}>{field("city", t.city)}{field("state", t.state)}</Box>
 +      {field("phone", life.optional(t.phone), { type: "tel", helperText: t.phoneHelp })}
 +      {field("services", t.services, { multiline: true, minRows: 2, slotProps: { htmlInput: { maxLength: 500 } } })}
-+      <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, my: 1 }}>
-+        {v.spot ? <><Typography variant="body2">{t.hasPosition}</Typography><Button onClick={() => change({ spot: null })}>{t.clearPosition}</Button></> : <Button variant="outlined" startIcon={<MyLocationRounded />} onClick={() => void here()}>{t.here}</Button>}
-+      </Box>
++      <Typography component="h3" sx={{ fontWeight: 700, mt: 2 }}>{t.mapTitle}</Typography>
++      {v.spot ? (
++        <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, my: 1 }}>
++          <Typography>{t.hasPosition(v.spot.latitude.toFixed(5) + ", " + v.spot.longitude.toFixed(5))}</Typography>
++          <Button component="a" target="_blank" rel="noopener noreferrer" href={"https://www.google.com/maps/search/?api=1&query=" + v.spot.latitude + "%2C" + v.spot.longitude}>{t.checkPosition}</Button>
++          <Button onClick={() => change({ spot: null })}>{t.clearPosition}</Button>
++        </Box>
++      ) : (
++        <Box sx={{ my: 1 }}>
++          <Button variant="outlined" startIcon={<MyLocationRounded />} disabled={finding} onClick={() => void here()}>{finding ? t.nearBusy : t.here}</Button>
++          <TextField fullWidth margin="normal" label={t.pin} value={pin} error={!!pin.trim()} helperText={pin.trim() ? t.pinBad : t.pinHelp} onChange={(e) => typedPin(e.target.value)} />
++        </Box>
++      )}
 +      <Button type="submit" size="large" variant="contained" disabled={busy}>{busy ? text.saving : text.save}</Button>
 +      <Said notice={notice} />
 +    </Box>
@@ -5847,6 +5858,58 @@ index 0000000..c2bd4e2
 +  accounts: Account[]; closedTo: string | null; waiting: number; money: { code: string; name: string; amountKobo: number }[]; funds: { id: string; name: string; amountKobo: number }[];
 +  month: { incomeKobo: number; expenseKobo: number }; can: { ask: boolean; approve: boolean; record: boolean; budget: boolean };
 +}
+diff --git a/src/cgmi/position.ts b/src/cgmi/position.ts
+new file mode 100644
+index 0000000..ba6b006
+--- /dev/null
++++ b/src/cgmi/position.ts
+@@ -0,0 +1,46 @@
++export interface Spot { latitude: number; longitude: number }
++/** metres: how far off the device says it may be. */
++export interface Fix extends Spot { metres: number }
++
++/** Good enough to stop looking. */
++const SHARP = 30;
++/** Above this, distances are only a guide. */
++export const ROUGH = 1000;
++/** Above this, the device is guessing from its internet address, so distances would mislead. */
++export const USELESS = 20000;
++/** A church's own position must be at least this good. */
++export const CHURCH = 100;
++
++/** The best position the device can give in 15 seconds. The first answer is often a rough one, so it keeps listening. */
++export const position = () => new Promise<Fix>((resolve, reject) => {
++  const geo = navigator.geolocation;
++  if (!geo) { reject(new Error("none")); return; }
++  let best: Fix | null = null, watch = 0, clock = 0;
++  const stop = () => { geo.clearWatch(watch); window.clearTimeout(clock); };
++  const finish = () => { stop(); if (best) resolve(best); else reject(new Error("none")); };
++  // Time spent answering the phone's permission question is allowed for: 45 seconds until the first answer, then 15.
++  clock = window.setTimeout(finish, 45000);
++  watch = geo.watchPosition((p) => {
++    if (!best) { window.clearTimeout(clock); clock = window.setTimeout(finish, 15000); }
++    if (!best || p.coords.accuracy < best.metres) best = { latitude: p.coords.latitude, longitude: p.coords.longitude, metres: p.coords.accuracy };
++    if (best.metres <= SHARP) finish();
++  }, (e) => { if (e.code === e.PERMISSION_DENIED) { stop(); reject(new Error("denied")); } }, { enableHighAccuracy: true, maximumAge: 0, timeout: 40000 });
++});
++
++/** Straight-line kilometres. Worked out here, so nobody's position leaves the phone. */
++export const distance = (a: Spot, b: Spot) => {
++  const r = Math.PI / 180, h = Math.sin(((b.latitude - a.latitude) * r) / 2) ** 2 + Math.cos(a.latitude * r) * Math.cos(b.latitude * r) * Math.sin(((b.longitude - a.longitude) * r) / 2) ** 2;
++  return 12742 * Math.asin(Math.sqrt(h));
++};
++
++const NUMBERS = "(-?\\d{1,3}\\.\\d{3,})\\s*,\\s*(-?\\d{1,3}\\.\\d{3,})";
++/** Reads "6.33500, 5.60370" or a full Google Maps link to a pin. The "@" part of a link is only the middle of the screen, so it is not used. */
++export const readSpot = (typed: string): Spot | null => {
++  let s = typed.trim();
++  try { s = decodeURIComponent(s); } catch { /* not a link */ }
++  const link = /^https?:/i.test(s), pins = [...s.matchAll(/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/g)];
++  const m = link ? pins.at(-1) ?? new RegExp("[?&](?:q|query|destination)=" + NUMBERS).exec(s) : new RegExp("^\\(?" + NUMBERS + "\\)?$").exec(s);
++  if (!m) return null;
++  const latitude = Number(m[1]), longitude = Number(m[2]);
++  return Math.abs(latitude) <= 90 && Math.abs(longitude) <= 180 ? { latitude, longitude } : null;
++};
 diff --git a/src/cgmi/push.ts b/src/cgmi/push.ts
 new file mode 100755
 index 0000000..1382213
@@ -6124,11 +6187,13 @@ index 0000000..a7a2bac
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755
-index 0000000..adb33c9
+index 0000000..4577e60
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
-@@ -0,0 +1,179 @@
+@@ -0,0 +1,192 @@
 +/** Wording for church life: feed, sermons, prayer, testimonies, branch finder, notices and team. */
++const length = (metres: number) => (metres < 1000 ? Math.max(10, Math.round(metres / 10) * 10) + " metres" : (metres / 1000).toFixed(metres < 10000 ? 1 : 0) + " km");
++
 +export const life = {
 +  groups: { work: "Services and people", life: "Church life", money: "Money", setup: "Setting up" },
 +  dateTime: "Time",
@@ -6248,9 +6313,14 @@ index 0000000..adb33c9
 +    search: "Search by town, state or name",
 +    near: "Near me",
 +    nearBusy: "Finding you…",
-+    nearFailed: "Your phone did not give your position. Search by town instead.",
++    nearFailed: "This device did not give its position. Turn on Location and try again, or search by town.",
++    nearDenied: "This app may not see your position. Allow Location for it in the settings, or search by town.",
++    nearGood: (metres: number) => "Found you, to within about " + length(metres) + ".",
++    nearRough: (metres: number) => "This device knows only roughly where you are, to within about " + length(metres) + ". Distances are a guide. Turn on precise Location and tap Near me again.",
++    nearUseless: "This device cannot tell where you are well enough to measure distances. Use a phone with Location on, or search by town.",
++    noPosition: "Distance not known: this branch has no map position yet.",
 +    nearHelp: "Your position stays on this phone.",
-+    away: (km: number) => (km < 10 ? km.toFixed(1) : Math.round(km)) + " km away",
++    away: (km: number, rough: boolean) => (rough ? "About " : "") + (km < 1 && !rough ? length(km * 1000) : km < 10 && !rough ? km.toFixed(1) + " km" : Math.round(km) + " km") + " away in a straight line",
 +    directions: "Directions",
 +    none: "No branch matches your search.",
 +    noneListed: "No branches are listed yet.",
@@ -6263,7 +6333,13 @@ index 0000000..adb33c9
 +    phoneHelp: "Everyone can see this. Use a church number, not a private one.",
 +    services: "Service times",
 +    here: "I am at the church now: save this position",
-+    hasPosition: "Position saved. Near me will work for this branch.",
++    mapTitle: "Position on the map",
++    hereRough: (metres: number) => "Your phone is only sure to within " + length(metres) + ". Go outside, wait a moment and try again, or paste the position from Google Maps.",
++    pin: "Or paste the position from Google Maps",
++    pinHelp: "In Google Maps, press and hold on the church. Copy the two numbers that appear, like 6.33500, 5.60370.",
++    pinBad: "That is not a position. Paste the two numbers, like 6.33500, 5.60370. Short sharing links do not work.",
++    hasPosition: (numbers: string) => "Position: " + numbers + ". Tap Save to keep it.",
++    checkPosition: "Check it on the map",
 +    clearPosition: "Remove position",
 +    need: "Fill in the address, the town and the state."
 +  },

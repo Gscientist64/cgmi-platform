@@ -136,3 +136,11 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - **Not checked:** a real email, a real pop-up on a phone, the new pages in the Android test app, and very slow connections.
 - **Known gaps:** the Android test app cannot show pop-ups. A person new to the system needs an email invitation, so email must be set up before the team page can add them. Sermons link to audio and video, but do not hold the files. HQ has no books of its own. No receipt photos. Consent wording for email, pop-ups and testimonies is a draft.
 - **Next:** a Brevo account and sender address, keys for pop-ups, then giving by named people, receipts and Paystack in test mode.
+
+## Branch finder made accurate (31/12/2026)
+
+- **Near me** now asks for the phone's precise position, keeps the best answer from up to 15 seconds, and says how sure it is. Above 1 km it warns. Above 20 km it shows no distances.
+- **A branch's position** can be pasted from Google Maps and checked on the map. A position taken at the church is refused unless it is good to 100 metres.
+- The Android test app (version 4) can now ask for location. Before, Near me could never work in it.
+- Checked in a phone-sized browser with invented positions: good, improving, rough, useless and refused, and changing a branch's position.
+- **Not checked:** a real phone's GPS, and version 4 on a real phone. Distances are straight lines, not by road. The demo branches are still invented places at city centres.

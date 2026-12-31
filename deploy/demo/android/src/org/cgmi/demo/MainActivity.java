@@ -1,11 +1,13 @@
 package org.cgmi.demo;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
@@ -16,6 +18,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
+import android.webkit.GeolocationPermissions;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -43,6 +46,7 @@ import java.util.regex.Pattern;
 /** The CGMI web app in a full-screen window, for trying the demo on a phone. The demo's address changes, so the laptop leaves it on ntfy.sh and the app looks there. It can also be pasted. */
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
+    private static final int LOCATION = 2;
     private static final Pattern ADDRESS = Pattern.compile("(https?://)?([A-Za-z0-9.-]+)(:[0-9]{1,5})?");
     private static final Pattern LEFT = Pattern.compile("\"message\":\"([^\"]*)\"");
     private static final Pattern TRUSTED = Pattern.compile("https://[a-z0-9.-]+\\.(pinggy-free\\.link|lhr\\.life)");
@@ -58,6 +62,8 @@ public class MainActivity extends Activity {
     private TextView message;
     private EditText field;
     private ValueCallback<Uri[]> waitingForFile;
+    private GeolocationPermissions.Callback waitingForPlace;
+    private String placeFor;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -164,7 +170,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         // Pinggy answers anything that looks like a browser with its caution page, even in place of the app's own files.
         // A name of our own on every request gets the real files.
-        s.setUserAgentString("CGMI-Demo-App/3 Android");
+        s.setUserAgentString("CGMI-Demo-App/4 Android");
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         w.setWebViewClient(new WebViewClient() {
             @Override
@@ -186,6 +192,16 @@ public class MainActivity extends Activity {
             }
         });
         w.setWebChromeClient(new WebChromeClient() {
+            /** "Near me" was tapped. Only the demo itself may ask, and Android asks the person. */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
+                if (!origin.replaceAll("/$", "").equals(saved())) { callback.invoke(origin, false, false); return; }
+                if (mayLocate()) { callback.invoke(origin, true, false); return; }
+                waitingForPlace = callback;
+                placeFor = origin;
+                requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION);
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (waitingForFile != null) waitingForFile.onReceiveValue(null);
@@ -205,6 +221,18 @@ public class MainActivity extends Activity {
             public void onDownloadStart(String url, String agent, String disposition, String type, long length) { say("Downloads do not work in this test app. Use a computer."); }
         });
         return w;
+    }
+
+    /** Approximate is enough to go on: the page then says that distances are rough. */
+    private boolean mayLocate() {
+        return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int request, String[] names, int[] answers) {
+        if (request != LOCATION || waitingForPlace == null) return;
+        waitingForPlace.invoke(placeFor, mayLocate(), false);
+        waitingForPlace = null;
     }
 
     private void outside(Uri to) {
