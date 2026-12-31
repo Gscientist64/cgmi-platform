@@ -1,8 +1,9 @@
 // Fills the empty demo with an invented church, through the same front door people use. Every person here is made up.
+// With "empty" at the end: only the HQ sign-in and three branches without people, for testers who enter everything themselves.
 import { execFileSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { writeFileSync } from "node:fs";
-const base = process.argv[2];
+const base = process.argv[2], empty = process.argv[3] === "empty";
 if (!/^http:\/\/localhost:/.test(base)) throw new Error("Demo on this computer only");
 const compose = (args, input) => execFileSync("docker", ["compose", "--env-file", ".env", "-f", "production.yaml", "-f", "demo.yaml", ...args], { input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
 const call = async (method, path, token, body) => {
@@ -40,6 +41,7 @@ for (const [i, [place, region, size]] of places.entries()) {
   token = await enter(main, churches[i].id);
   const at = CG + "/branches/" + (await unit(regions[region].id, "BRANCH", "CGMI " + place, churches[i].id)).id;
   branches.push(at);
+  if (empty) { console.log("CGMI " + place + ": no people yet"); continue; }
   const rows = first.map((f, k) => [f, last[(k + i) % 5], phone(), k === 3 ? dmy(day(0)).replace(/\d{4}$/, "1990") : `${String(1 + ((k * 7 + i) % 28)).padStart(2, "0")}/${String(1 + ((k * 5 + i) % 12)).padStart(2, "0")}/${1960 + ((k * 11) % 40)}`, "", "", k % 4 ? "Member" : "Regular Attendee", "", "", "yes", k % 5 ? "yes" : "no", k % 3 ? "yes" : "no", dmy(day(20)), "", ""]);
   await call("POST", at + "/member-imports", token, { skipProblems: false, csv: ["first_name,last_name,phone,birth_date,gender,marital_status,membership_status,family_code,family_role,consent_storage,consent_sms,consent_whatsapp,consent_date,guardian_name,guardian_consent", ...rows.map((r) => r.join(","))].join("\r\n") });
   for (let w = 9; w >= 0; w--) {
@@ -73,6 +75,8 @@ for (const [i, [place, region, size]] of places.entries()) {
   }
   console.log("CGMI " + place + ": 24 members, 10 weeks of headcounts, 7 first-timers");
 }
+const saveSignIns = () => writeFileSync("SIGN-INS.txt", ["CGMI demo sign-ins. Invented data only. Share only with people trying the demo.", "", ...[{ ...hq, does: "HQ admin, sees all branches" }, ...people].flatMap((a) => [a.does, "  Email:    " + a.email, "  Password: " + a.password, ...(a.pin ? ["  Phone:    " + a.phone, "  PIN:      " + a.pin] : []), ""])].join("\r\n"));
+if (empty) { saveSignIns(); console.log("Done. The HQ sign-in is in SIGN-INS.txt"); process.exit(0); }
 // Church life and money. Each person does their own part, because the system lets nobody approve their own spending.
 const id = randomUUID, naira = (n) => Math.round(n) * 100, unitId = (at) => at.split("/").at(-1);
 const as = Object.fromEntries(await Promise.all(people.map(async (p) => [p.email.split("@")[0], await enter(await signIn(p), churches[0].id)])));
@@ -150,5 +154,5 @@ await call("POST", home + "/prayers", as.member, { id: id(), body: "Please pray 
 await call("POST", home + "/prayers", as.usher, { id: id(), body: "Please pray for safe travel for our visiting team.", circle: "TEAM" });
 for (const [who, title, body, showName, show] of [["usher", "A new job", "After eight months of waiting, I start work on Monday. Thank you for praying with me.", true, true], ["member", "My mother is well again", "She came home from hospital this week.", false, true], ["member", "Safe journey", "We had a long trip and arrived safely.", true, false]]) { const x = id(); await call("POST", home + "/testimonies", as[who], { id: x, title, body, showName, agree: true }); if (show) await call("POST", `${home}/testimonies/${x}/decide`, as.pastor, { publish: true }); }
 console.log("News, events, sermons, prayer, testimonies, branch finder, accounts and budgets");
-writeFileSync("SIGN-INS.txt", ["CGMI demo sign-ins. Invented data only. Share only with people trying the demo.", "", ...[{ ...hq, does: "HQ admin, sees all branches" }, ...people].flatMap((a) => [a.does, "  Email:    " + a.email, "  Password: " + a.password, ...(a.pin ? ["  Phone:    " + a.phone, "  PIN:      " + a.pin] : []), ""])].join("\r\n"));
+saveSignIns();
 console.log("Done. Sign-ins are in SIGN-INS.txt");

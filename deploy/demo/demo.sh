@@ -8,7 +8,7 @@ dc() { (cd "$run" && docker compose --env-file .env -f production.yaml -f demo.y
 ready() { [ -f "$run/.env" ] || die "Set up the demo first: demo setup <release file>"; docker info > /dev/null 2>&1 || die "Start Docker Desktop first, then try again."; }
 address() { sed -i "s|^PUBLIC_URL=.*|PUBLIC_URL=$1|" "$run/.env"; dc up -d --wait api web core > /dev/null 2>&1 || die "The demo did not start. Try again in a minute."; }
 close_link() { dc --profile link rm -sf tunnel > /dev/null 2>&1; }
-fill() { address "http://localhost:$port"; (cd "$run" && node ../make-data.mjs "http://localhost:$port"); }
+fill() { address "http://localhost:$port"; (cd "$run" && node ../make-data.mjs "http://localhost:$port" "${1:-}"); }
 # Opens a link to the demo and sets url and note. Pinggy closes a free link after 60 minutes. localhost.run has no such limit, but is slower.
 open_link() {
   cp "$here/demo.yaml" "$run/"; dc up -d --wait api web core > /dev/null 2>&1 || true; url=""
@@ -62,6 +62,6 @@ case "${1:-}" in
     done ;;
   unlink) ready; close_link; address "http://localhost:$port"; echo "The link is closed. The demo still works on this computer." ;;
   stop) ready; close_link; dc stop > /dev/null 2>&1; echo "Stopped. The data is kept." ;;
-  reset) ready; close_link; dc --profile tools down -v > /dev/null 2>&1; echo "Old demo data removed. Making new data..."; fill ;;
+  reset) ready; [ -z "${2:-}" ] || [ "$2" = empty ] || die "Use: demo reset, or demo reset empty"; close_link; dc --profile tools down -v > /dev/null 2>&1; echo "Old demo data removed. Making new data..."; fill "${2:-}" ;;
   *) echo "Use: demo run | start | link | unlink | stop | reset" ;;
 esac

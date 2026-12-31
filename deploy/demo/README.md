@@ -17,6 +17,7 @@ cd C:\cgmi_3\deploy\demo
 .\demo unlink    # closes that address
 .\demo stop      # stops everything and keeps the data
 .\demo reset     # throws the demo data away and makes a new set, with new passwords
+.\demo reset empty   # the same, but leaves only the HQ sign-in and three branches without people
 ```
 
 Sign-ins are in `run\SIGN-INS.txt`. Choose a card on the opening screen: HQ uses email and password, everyone else a phone number and PIN. After that, the same phone or browser asks only for the PIN. For HQ, tap **CGMI Benin Central (demo)** after signing in the first time.
@@ -66,6 +67,15 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 1. Close Power BI, spare Chrome tabs and anything else heavy. The laptop runs short of memory.
 2. Run `.\demo start`, then sign in once as each person, so the pages are already loaded.
 3. For the phone view on the laptop: in Edge or Chrome press F12, then Ctrl+Shift+M, and choose a phone.
+
+## Letting other people test
+
+1. Close the CGMI Demo window, run `.\demo reset empty`, then start **CGMI Demo** again.
+2. Sign in as HQ. In **Team and roles**, choose the branch and add a pastor and a church admin. An invented email address will do. Then give each one a starting PIN for their phone number.
+3. Send each of them the link, their phone number and their starting PIN. They choose their own PIN when they first sign in.
+4. Everyone else taps **I'm new here**, then **Become a member**. The church admin approves them in Requests to join.
+
+They can be anywhere with internet. This laptop must stay on, awake and connected, with the window open. Ask them to type invented names and details only.
 
 ## Ten-minute script
 
