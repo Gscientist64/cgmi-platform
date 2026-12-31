@@ -24,11 +24,11 @@ All giving and payments: cash offerings and tithes, Paystack, and receipts. The 
 
 Church admin account and team page, expenses with approval, news and events, sermons, prayer requests, branch finder, email and pop-up notices, moderated testimonies, double-entry accounts and budgets. Income is recorded as totals only. Giving by named people, Paystack and receipts are still to come.
 
-On 31/12/2026: phonebooks, WhatsApp broadcasts through the official API, and in-app notifications from the Messages page.
+On 31/12/2026: phonebooks, WhatsApp broadcasts through the official API, and in-app notifications from the Messages page. Then pop-ups in the Android app, and one-to-one chat with the church admin and the pastor.
 
 ## Not in the MVP
 
-Livestream, Bible reader, chat, payroll, store, courses, children's check-in, rosters, app store release, multi-currency, a custom projection app.
+Livestream, Bible reader, payroll, store, courses, children's check-in, rosters, app store release, multi-currency, a custom projection app.
 
 ## Days 1-2: test the base, then decide
 

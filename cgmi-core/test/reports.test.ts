@@ -68,7 +68,7 @@ describe("who may see it", () => {
   for (const who of ["BRANCH_PASTOR", "BRANCH_ADMIN"]) it(`${who} sees their own branch only`, async () => { assert.equal((await report(t.units.a, who)).figures.attendance, 171); assert.equal((await t.call("GET", `/branches/${t.units.b}/report`, jwt[who])).status, 404); assert.equal((await t.call("GET", "/reports/week", jwt[who])).status, 403); });
   for (const who of ["FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"]) it(`${who} is refused`, async () => { for (const p of [`/branches/${t.units.a}/report`, "/reports/week"]) assert.equal((await t.call("GET", p, jwt[who])).status, 403); });
   it("no names, phones or message text", async () => assert.doesNotMatch(JSON.stringify([await dashboard(), await report(t.units.a)]), /Zebedee|\+234|Secret/));
-  it("tells the screens what each role may open", async () => { const can = async (w: string) => (await t.call("GET", "/me", jwt[w])).body.can; assert.ok((await can("hq")).includes("readDashboard")); assert.deepEqual(await can("MEMBER"), ["readUnits", "usePrayer"]); assert.ok(!(await can("BRANCH_PASTOR")).includes("readDashboard")); });
+  it("tells the screens what each role may open", async () => { const can = async (w: string) => (await t.call("GET", "/me", jwt[w])).body.can; assert.ok((await can("hq")).includes("readDashboard")); assert.deepEqual(await can("MEMBER"), ["readUnits", "usePrayer", "useChat"]); assert.ok(!(await can("BRANCH_PASTOR")).includes("readDashboard")); });
 });
 
 it("stays quick with 200 branches", async () => {

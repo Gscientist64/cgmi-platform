@@ -26,6 +26,8 @@ export const CAN = {
   publish: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   /** The prayer requests they may read are decided by each request, not here. */
   usePrayer: ["BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"],
+  /** Who may write to whom is in src/chat/routes.ts. HQ and overseers take no part. */
+  useChat: ["BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER", "FOLLOW_UP_WORKER", "MEMBER"],
   approveTestimonies: ["BRANCH_PASTOR", "BRANCH_ADMIN"],
   manageBranchDetails: ["HQ_ADMIN", "BRANCH_PASTOR", "BRANCH_ADMIN"],
   readMoney: ["HQ_ADMIN", "REGIONAL_OVERSEER", "BRANCH_PASTOR", "BRANCH_ADMIN", "FINANCE_OFFICER"],

@@ -76,6 +76,15 @@ for (const [i, [place, region, size]] of places.entries()) {
 // Church life and money. Each person does their own part, because the system lets nobody approve their own spending.
 const id = randomUUID, naira = (n) => Math.round(n) * 100, unitId = (at) => at.split("/").at(-1);
 const as = Object.fromEntries(await Promise.all(people.map(async (p) => [p.email.split("@")[0], await enter(await signIn(p), churches[0].id)])));
+// Chats at Benin Central: one with the church admin, one the pastor approved, and one request still waiting.
+const chatAt = branches[0] + "/chat", chatIds = {};
+for (const who of ["pastor", "admin", "finance", "member", "usher"]) await call("POST", chatAt + "/agree", as[who], { adult: true });
+for (const p of [...(await call("GET", chatAt, as.admin)).people, ...(await call("GET", chatAt, as.member)).people]) chatIds[p.name.split(" ")[0].toLowerCase()] = p.id;
+const say = (from, to, body) => call("POST", `${chatAt}/${chatIds[to]}/messages`, as[from], { id: id(), body });
+await say("member", "church", "Good morning. What time is the choir rehearsal this week?"); await say("admin", "member", "Good morning! It is on Saturday at 4pm."); await say("member", "church", "Thank you.");
+await say("admin", "pastor", "The hall is booked for the visitors' lunch, Pastor.");
+await call("POST", `${chatAt}/${chatIds.pastor}/request`, as.member, { id: id(), note: "I would like to talk about joining the workers' class." }); await call("POST", `${chatAt}/${chatIds.member}/decide`, as.pastor, { approve: true }); await say("pastor", "member", "You are welcome. The next class starts on Sunday after service.");
+await call("POST", `${chatAt}/${chatIds.pastor}/request`, as.usher, { id: id(), note: "A question about the ushers' rota." });
 // These two only fill the other branches with figures. They are not in the list of sign-ins.
 const helpers = [], second = await enter(main, churches[1].id), plainRole = (await call("GET", CA + "/roles/church/" + churches[1].id, second)).find((r) => r.name === "All Members").id;
 for (const [name, role] of [["Treasurer", "FINANCE_OFFICER"], ["Elder", "BRANCH_ADMIN"]]) {

@@ -11,6 +11,7 @@ import type { SmsSetup } from "./messages/provider.ts";
 import { messageRoutes } from "./messages/routes.ts";
 import { memberRoutes } from "./members/routes.ts";
 import { reportRoutes } from "./reports/routes.ts";
+import { chatRoutes } from "./chat/routes.ts";
 import { careRoutes } from "./care/routes.ts";
 import { feedRoutes } from "./feed/routes.ts";
 import { moneyRoutes } from "./money/routes.ts";
@@ -151,6 +152,7 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(appMessageRoutes(pool, options.notices));
   app.use(feedRoutes(pool));
   app.use(careRoutes(pool));
+  app.use(chatRoutes(pool, options.churchAppsUrl));
   app.use(placeRoutes(pool));
   app.use(moneyRoutes(pool));
   app.use(noticeRoutes(pool, options.notices));

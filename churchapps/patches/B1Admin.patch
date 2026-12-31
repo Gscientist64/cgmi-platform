@@ -2848,10 +2848,10 @@ g)ck+e_{S(zkY^hO8)Moi0Q`4d_2$*Q%T^)(2Oe|9iU0rr
 diff --git a/src/Authenticated.tsx b/src/Authenticated.tsx
 old mode 100644
 new mode 100755
-index 7997eca..1f39fad
+index 7997eca..7247b74
 --- a/src/Authenticated.tsx
 +++ b/src/Authenticated.tsx
-@@ -19,8 +19,26 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
+@@ -19,8 +19,27 @@ import { CustomProvidersHelper } from "./helpers/CustomProvidersHelper";
  import { getDefaultRegion } from "./helpers/uiLocale";
  import { useThemeMode } from "./ThemeContext";
  import { CustomizationProvider } from "./customizations/CustomizationContext";
@@ -2870,6 +2870,7 @@ index 7997eca..1f39fad
 +const CgmiSermonsPage = React.lazy(() => import("./cgmi/SermonsPage").then((module) => ({ default: module.SermonsPage })));
 +const CgmiPrayerPage = React.lazy(() => import("./cgmi/CarePages").then((module) => ({ default: module.PrayerPage })));
 +const CgmiTestimoniesPage = React.lazy(() => import("./cgmi/CarePages").then((module) => ({ default: module.TestimoniesPage })));
++const CgmiChatPage = React.lazy(() => import("./cgmi/ChatPage").then((module) => ({ default: module.ChatPage })));
 +const CgmiFinderPage = React.lazy(() => import("./cgmi/FinderPage").then((module) => ({ default: module.FinderPage })));
 +const CgmiExpensesPage = React.lazy(() => import("./cgmi/ExpensesPage").then((module) => ({ default: module.ExpensesPage })));
 +const CgmiAccountsPage = React.lazy(() => import("./cgmi/AccountsPage").then((module) => ({ default: module.AccountsPage })));
@@ -2878,7 +2879,7 @@ index 7997eca..1f39fad
  const PersonPage = React.lazy(() => import("./people/PersonPage").then((module) => ({ default: module.PersonPage })));
  const DemographicsPage = React.lazy(() => import("./people/demographics/DemographicsPage").then((module) => ({ default: module.DemographicsPage })));
  const NotesPage = React.lazy(() => import("./people/NotesPage").then((module) => ({ default: module.NotesPage })));
-@@ -108,6 +126,7 @@ export const Authenticated: React.FC = () => {
+@@ -108,6 +127,7 @@ export const Authenticated: React.FC = () => {
    const navigate = useNavigate();
  
    const context = React.useContext(UserContext);
@@ -2886,7 +2887,7 @@ index 7997eca..1f39fad
  
    if (context) {
      UserHelper.currentUserChurch = context.userChurch;
-@@ -177,6 +196,24 @@ export const Authenticated: React.FC = () => {
+@@ -177,6 +197,25 @@ export const Authenticated: React.FC = () => {
    else {
      const routes = (
        <Routes>
@@ -2899,6 +2900,7 @@ index 7997eca..1f39fad
 +          <Route path="/cgmi/members" element={<CgmiMembersPage />} />
 +          <Route path="/cgmi/feed" element={<CgmiFeedPage />} />
 +          <Route path="/cgmi/sermons" element={<CgmiSermonsPage />} />
++          <Route path="/cgmi/chat" element={<CgmiChatPage />} />
 +          <Route path="/cgmi/prayer" element={<CgmiPrayerPage />} />
 +          <Route path="/cgmi/testimonies" element={<CgmiTestimoniesPage />} />
 +          <Route path="/cgmi/find-a-branch" element={<CgmiFinderPage />} />
@@ -2911,7 +2913,7 @@ index 7997eca..1f39fad
          <Route element={<LayoutWithWrapper />}>
            <Route path="/admin/report/:keyName" element={<AdminReportPage />} />
            <Route path="/admin" element={<AdminPage />} />
-@@ -233,7 +270,7 @@ export const Authenticated: React.FC = () => {
+@@ -233,7 +272,7 @@ export const Authenticated: React.FC = () => {
            <Route path="/site/*" element={<Site />} />
            <Route path="/mobile/*" element={<Mobile />} />
            <Route path="/dashboard" element={<DashboardPage />} />
@@ -3642,6 +3644,196 @@ index 0000000..50a9e20
 +        </Card>
 +      )}
 +    </>
++  );
++};
+diff --git a/src/cgmi/ChatPage.tsx b/src/cgmi/ChatPage.tsx
+new file mode 100644
+index 0000000..6dfe52d
+--- /dev/null
++++ b/src/cgmi/ChatPage.tsx
+@@ -0,0 +1,184 @@
++import React from "react";
++import { Alert, Badge, Box, Button, ButtonBase, Chip, IconButton, InputAdornment, TextField, Typography } from "@mui/material";
++import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import ForumRounded from "@mui/icons-material/ForumRounded";
++import HowToRegRounded from "@mui/icons-material/HowToRegRounded";
++import SearchRounded from "@mui/icons-material/SearchRounded";
++import SendRounded from "@mui/icons-material/SendRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { useSearchParams } from "react-router-dom";
++import { BranchPage, PageHead } from "./BranchPage";
++import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
++import { useDraft } from "./draft";
++import { FormDialog, Said, useSameId, useWork } from "./forms";
++import { useMe } from "./Shell";
++import { text } from "./text";
++import { chat as t } from "./textChat";
++import { Card, color, Empty, Failed, PersonAvatar, Waiting } from "./ui";
++
++type Way = "DIRECT" | "ASK" | "DECIDE";
++interface Person { id: string; name: string; role: keyof typeof text.ui.roles; way: Way; status: string; last: string | null; lastAt: string | null; lastMine: boolean; unread: number; note: string | null; askedAt: string | null }
++interface List { agreed: boolean; under18?: boolean; wording?: string; people: Person[] }
++interface Message { seq: number; id: string; body: string; sentAt: string; mine: boolean }
++interface Talk { name: string; way: Way; status: string; mayWrite: boolean; request: { note: string; askedAt: string } | null; seen: number; messages: Message[]; more: boolean }
++
++const zone = "Africa/Lagos", dayOf = (d: Date) => d.toLocaleDateString("en-GB", { timeZone: zone });
++const when = (iso: string) => { const d = new Date(iso), time = d.toLocaleTimeString("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit" }); return dayOf(d) === dayOf(new Date()) ? time : dayOf(d) + " " + time; };
++
++const Agree: React.FC<{ branchId: string; list: List; refresh: () => Promise<unknown> }> = ({ branchId, list, refresh }) => {
++  const { busy, notice, run } = useWork();
++  if (list.under18) return <Alert severity="info">{t.under18}</Alert>;
++  return (
++    <Card icon={ForumRounded} title={t.agreeTitle}>
++      <Typography>{(list.wording || "").replace(/^DRAFT-\d+: /, "")}</Typography>
++      <Button fullWidth size="large" variant="contained" disabled={busy} sx={{ mt: 2 }} onClick={() => void run(async () => { await cgmiPost("/branches/" + branchId + "/chat/agree", { adult: true }); await refresh(); })}>{t.agree}</Button>
++      <Said notice={notice} />
++    </Card>
++  );
++};
++
++/** The pastor's two answers to a request. */
++const Answer: React.FC<{ path: string; onDone: () => Promise<unknown> }> = ({ path, onDone }) => {
++  const { busy, notice, run } = useWork(), decide = (approve: boolean) => void run(async () => { try { await cgmiPost(path + "/decide", { approve }); } finally { await onDone(); } });
++  return <><Box sx={{ display: "flex", gap: 1, mt: 1 }}><Button variant="contained" disabled={busy} onClick={() => decide(true)}>{t.approve}</Button><Button variant="outlined" color="error" disabled={busy} onClick={() => decide(false)}>{t.decline}</Button></Box><Said notice={notice} /></>;
++};
++
++const People: React.FC<{ branchId: string; onOpen: (id: string) => void }> = ({ branchId, onOpen }) => {
++  const path = "/branches/" + branchId + "/chat", { data, error, refetch } = useQuery<List, Error>({ queryKey: ["cgmi-chat", branchId], queryFn: () => cgmiGet(path), retry: false, refetchInterval: 20000 });
++  const [q, setQ] = React.useState("");
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  if (!data.agreed) return <Agree branchId={branchId} list={data} refresh={refetch} />;
++  const asking = data.people.filter((p) => p.way === "DECIDE" && p.status === "REQUESTED"), words = q.toLowerCase().split(/\s+/).filter(Boolean), found = data.people.filter((p) => !asking.includes(p) && words.every((w) => p.name.toLowerCase().includes(w)));
++  return (
++    <>
++      {asking.length > 0 && (
++        <Card icon={HowToRegRounded} title={t.requests} action={<Chip color="warning" label={asking.length} />}>
++          {asking.map((p) => (
++            <Box component="article" key={p.id} sx={{ display: "flex", gap: 1.5, py: 1.5, "& + &": { borderTop: "1px solid " + color.line } }}>
++              <PersonAvatar name={p.name} />
++              <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{p.name}</Typography>{p.note && <Typography sx={{ overflowWrap: "anywhere" }}>{t.note}{p.note}</Typography>}<Typography sx={{ color: "text.secondary", fontSize: 13 }}>{p.askedAt && when(p.askedAt)}</Typography><Answer path={path + "/" + p.id} onDone={refetch} /></Box>
++            </Box>
++          ))}
++        </Card>
++      )}
++      <Card icon={ForumRounded} title={t.people}>
++        {data.people.length > 8 && <TextField fullWidth label={t.find} value={q} onChange={(e) => setQ(e.target.value)} sx={{ mb: 1 }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />}
++        {data.people.length === 0 && <Empty icon={ForumRounded}>{t.none}</Empty>}
++        {data.people.length > 0 && found.length === 0 && q && <Typography>{t.noMatch}</Typography>}
++        <Box data-testid="cgmi-chat-people">
++          {found.map((p) => {
++            const state = p.way === "DIRECT" ? "" : p.way === "ASK" && p.status === "NONE" ? t.needsAsk : t.states[p.status];
++            return (
++              <ButtonBase key={p.id} onClick={() => onOpen(p.id)} sx={{ display: "flex", width: 1, gap: 1.5, py: 1.5, textAlign: "left", justifyContent: "flex-start", "& + &": { borderTop: "1px solid " + color.line } }}>
++                <PersonAvatar name={p.name} />
++                <Box sx={{ flex: 1, minWidth: 0 }}>
++                  <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}><Typography noWrap sx={{ fontWeight: p.unread ? 800 : 600 }}>{p.name}</Typography><Typography sx={{ color: "text.secondary", fontSize: 12, flex: "none", alignSelf: "center" }}>{p.lastAt && when(p.lastAt)}</Typography></Box>
++                  <Typography noWrap sx={{ color: p.unread ? "text.primary" : "text.secondary", fontSize: 14, fontWeight: p.unread ? 700 : 400 }}>{p.last ? (p.lastMine ? t.you : "") + p.last : text.ui.roles[p.role]}</Typography>
++                  {state && <Chip size="small" variant="outlined" label={state} sx={{ mt: 0.5 }} />}
++                </Box>
++                <Badge badgeContent={p.unread} color="error" sx={{ mr: 1.5 }} />
++              </ButtonBase>
++            );
++          })}
++        </Box>
++      </Card>
++    </>
++  );
++};
++
++const Ask: React.FC<{ path: string; status: string; onDone: () => Promise<unknown> }> = ({ path, status, onDone }) => {
++  const [note, setNote] = React.useState(""), { busy, notice, run } = useWork(), sameId = useSameId();
++  return (
++    <Card icon={HowToRegRounded} title={t.askTitle}>
++      {t.askAgain[status] && <Alert severity="info" sx={{ mb: 1.5 }}>{t.askAgain[status]}</Alert>}
++      <Typography>{t.askHelp}</Typography>
++      <TextField fullWidth multiline minRows={2} margin="normal" label={t.reason} value={note} onChange={(e) => setNote(e.target.value)} slotProps={{ htmlInput: { maxLength: 300 } }} />
++      <Button fullWidth size="large" variant="contained" disabled={busy} onClick={() => void run(async () => { await cgmiPost(path + "/request", { id: sameId({ note, status }), note }); setNote(""); await onDone(); })}>{t.ask}</Button>
++      <Said notice={notice} />
++    </Card>
++  );
++};
++
++const Conversation: React.FC<{ branchId: string; userId: string }> = ({ branchId, userId }) => {
++  const path = "/branches/" + branchId + "/chat/" + userId, queryClient = useQueryClient(), unsure = React.useRef({ body: "", id: "" });
++  const [talk, setTalk] = React.useState<Talk | null>(null), [error, setError] = React.useState<Error | null>(null), [closing, setClosing] = React.useState(false);
++  const newest = React.useRef(0), end = React.useRef<HTMLDivElement>(null), { busy, notice, run } = useWork(), closer = useWork(), older = useWork();
++  // Kept on the phone until it is sent, like other forms.
++  const { value, change, clear } = useDraft("chat-" + userId, branchId, () => ({ body: "" }), (v) => !!v.body);
++  /** Brings only what is new. Two answers may overlap, so messages are joined by their number. */
++  const load = React.useCallback(async () => {
++    try {
++      const got = await cgmiGet<Talk>(path + (newest.current ? "?after=" + newest.current : "")), last = got.messages.at(-1)?.seq || 0, first = !newest.current;
++      newest.current = Math.max(newest.current, last);
++      setTalk((old) => ({ ...got, more: first ? got.more : !!old?.more, messages: [...new Map([...(old?.messages || []), ...got.messages].map((m) => [m.seq, m])).values()].sort((a, b) => a.seq - b.seq) }));
++      setError(null);
++      if (last) void queryClient.invalidateQueries({ queryKey: ["cgmi-chat-unread"] });
++    } catch (e) { setError(e as Error); }
++  }, [path, queryClient]);
++  React.useEffect(() => {
++    void load();
++    const timer = setInterval(() => { if (!document.hidden) void load(); }, 4000), back = () => { if (!document.hidden) void load(); };
++    document.addEventListener("visibilitychange", back);
++    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", back); };
++  }, [load]);
++  const lastSeq = talk?.messages.at(-1)?.seq;
++  // It did arrive, although the answer was lost.
++  const arrived = !busy && !!unsure.current.id && !!talk?.messages.some((m) => m.id === unsure.current.id);
++  React.useEffect(() => { if (arrived) { unsure.current = { body: "", id: "" }; clear(); } }, [arrived]);
++  React.useEffect(() => { if (lastSeq) end.current?.scrollIntoView({ block: "end" }); }, [lastSeq]);
++  const refused = error instanceof CgmiError && error.status < 500;
++  if (refused || !talk) return error ? <Failed error={error} retry={() => void load()} /> : <Waiting />;
++  const send = () => {
++    const body = value.body.trim();
++    if (!body || busy) return;
++    // The same id until we know it arrived, so a lost answer never sends it twice. The same words later are a new message.
++    if (unsure.current.body !== body) unsure.current = { body, id: crypto.randomUUID() };
++    void run(async () => { await cgmiPost(path + "/messages", { id: unsure.current.id, body }); unsure.current = { body: "", id: "" }; clear(); await load(); });
++  };
++  const earlier = () => void older.run(async () => { const got = await cgmiGet<Talk>(path + "?before=" + talk.messages[0].seq); setTalk((now) => now && { ...now, more: got.more, messages: [...got.messages, ...now.messages] }); });
++  const mineSeen = talk.messages.filter((m) => m.mine && m.seq <= talk.seen).at(-1)?.seq;
++  return (
++    <>
++      <Card icon={ForumRounded} title={talk.name} action={talk.way === "DECIDE" && talk.status === "OPEN" ? <Button color="error" onClick={() => setClosing(true)}>{t.close}</Button> : undefined}>
++        {error && <Alert severity="warning" sx={{ mb: 1 }}>{t.offline}</Alert>}
++        {talk.more && <Button fullWidth disabled={older.busy} onClick={earlier}>{t.earlier}</Button>}
++        <Said notice={older.notice} />
++        {talk.messages.length === 0 && <Empty icon={ForumRounded}>{t.empty}</Empty>}
++        <Box data-testid="cgmi-chat-messages" role="log" aria-live="polite" sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
++          {talk.messages.map((m) => (
++            <Box key={m.seq} sx={{ alignSelf: m.mine ? "flex-end" : "flex-start", maxWidth: "85%", px: 1.75, py: 1, borderRadius: m.mine ? "16px 16px 4px 16px" : "16px 16px 16px 4px", bgcolor: m.mine ? color.brandSoft : color.canvas }}>
++              <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{m.body}</Typography>
++              <Typography sx={{ fontSize: 12, color: "text.secondary", textAlign: "right" }}>{when(m.sentAt)}{m.seq === mineSeen ? " · " + t.seen : ""}</Typography>
++            </Box>
++          ))}
++        </Box>
++        {talk.way === "DECIDE" && talk.status === "REQUESTED" && <Alert severity="info" icon={<HowToRegRounded />} sx={{ mt: 2 }}>{talk.request?.note ? t.note + talk.request.note : t.requests}<Answer path={path} onDone={load} /></Alert>}
++        {talk.way === "ASK" && talk.status === "REQUESTED" && <Alert severity="info" sx={{ mt: 2 }}>{t.waiting}</Alert>}
++        {talk.way === "DECIDE" && ["NONE", "DECLINED", "CLOSED"].includes(talk.status) && <Typography sx={{ color: "text.secondary", fontSize: 14, mt: 2 }}>{t.reopens}</Typography>}
++        {talk.mayWrite && (
++          <Box component="form" onSubmit={(e) => { e.preventDefault(); send(); }} sx={{ display: "flex", alignItems: "flex-end", gap: 1, mt: 2, position: "sticky", bottom: { xs: 70, md: 8 }, bgcolor: "#fff", py: 1 }}>
++            <TextField fullWidth multiline maxRows={5} label={t.write} value={value.body} onChange={(e) => change({ body: e.target.value })} slotProps={{ htmlInput: { maxLength: 2000 } }} />
++            <IconButton type="submit" aria-label={t.send} disabled={busy || !value.body.trim()} sx={{ width: 52, height: 52, flex: "none", bgcolor: color.brand, color: "#fff", "&:hover": { bgcolor: color.brand }, "&.Mui-disabled": { bgcolor: color.line } }}><SendRounded /></IconButton>
++          </Box>
++        )}
++        <Said notice={notice} />
++        <Box ref={end} sx={{ scrollMarginBottom: "90px" }} />
++      </Card>
++      {talk.way === "ASK" && ["NONE", "DECLINED", "CLOSED"].includes(talk.status) && <Ask path={path} status={talk.status} onDone={load} />}
++      {closing && <FormDialog danger title={t.close} onClose={() => setClosing(false)} busy={closer.busy} notice={closer.notice} action={t.close} onSave={() => void closer.run(async () => { await cgmiPost(path + "/close"); await load(); setClosing(false); })}><Typography>{t.closeAsk(talk.name)}</Typography></FormDialog>}
++    </>
++  );
++};
++
++/** The person is in the address, so the phone's back button returns to the list. */
++export const ChatPage: React.FC = () => {
++  const [params, setParams] = useSearchParams(), other = params.get("with") || "", me = useMe();
++  if (me.data && !me.data.can.includes("useChat")) return <><PageHead title={t.open} /><Alert severity="info">{t.notYours}</Alert></>;
++  return (
++    <BranchPage title={t.open}>
++      {(branchId) => (other
++        ? <><Button startIcon={<ArrowBackRounded />} sx={{ mb: 1.5 }} onClick={() => setParams({ branch: branchId })}>{t.back}</Button><Conversation key={other} branchId={branchId} userId={other} /></>
++        : <People branchId={branchId} onOpen={(id) => setParams({ branch: branchId, with: id })} />)}
++    </BranchPage>
 +  );
 +};
 diff --git a/src/cgmi/DashboardPage.tsx b/src/cgmi/DashboardPage.tsx
@@ -5744,10 +5936,10 @@ index 0000000..ca2d769
 +};
 diff --git a/src/cgmi/Shell.tsx b/src/cgmi/Shell.tsx
 new file mode 100755
-index 0000000..aa559c4
+index 0000000..215acce
 --- /dev/null
 +++ b/src/cgmi/Shell.tsx
-@@ -0,0 +1,129 @@
+@@ -0,0 +1,137 @@
 +import React from "react";
 +import { Alert, Avatar, Badge, Box, Button, ButtonBase, CssBaseline, Drawer, IconButton, List, ListItemButton, ListItemIcon, ListItemText, ThemeProvider, Typography } from "@mui/material";
 +import AccountBalanceRounded from "@mui/icons-material/AccountBalanceRounded";
@@ -5757,6 +5949,7 @@ index 0000000..aa559c4
 +import CampaignRounded from "@mui/icons-material/CampaignRounded";
 +import CelebrationRounded from "@mui/icons-material/CelebrationRounded";
 +import FactCheckRounded from "@mui/icons-material/FactCheckRounded";
++import ForumRounded from "@mui/icons-material/ForumRounded";
 +import GroupsRounded from "@mui/icons-material/GroupsRounded";
 +import HomeRounded from "@mui/icons-material/HomeRounded";
 +import InsightsRounded from "@mui/icons-material/InsightsRounded";
@@ -5777,6 +5970,7 @@ index 0000000..aa559c4
 +import { Brand } from "./Brand";
 +import { cgmiGet, CgmiError } from "./cgmiApi";
 +import { text } from "./text";
++import { chat } from "./textChat";
 +import { life } from "./textLife";
 +import { money } from "./textMoney";
 +import { cgmiTheme, color, Waiting } from "./ui";
@@ -5794,6 +5988,7 @@ index 0000000..aa559c4
 +  { to: "/cgmi/members", label: text.members.open, hint: text.ui.hints.members, can: "manageMembers", icon: FactCheckRounded, tone: "#0B6270", back: "#DDF3F6" },
 +  { to: "/cgmi/feed", label: life.feed.open, hint: life.feed.hint, can: "readUnits", icon: CampaignRounded, tone: "#1A4FB4", back: "#E5EEFD", group: "life" },
 +  { to: "/cgmi/sermons", label: life.sermons.open, hint: life.sermons.hint, can: "readUnits", icon: AutoStoriesRounded, tone: "#5636B5", back: "#EEE9FC", group: "life" },
++  { to: "/cgmi/chat", label: chat.open, hint: chat.hint, can: "useChat", icon: ForumRounded, tone: "#14663A", back: "#DFF5E8", group: "life" },
 +  { to: "/cgmi/prayer", label: life.prayer.open, hint: life.prayer.hint, can: "usePrayer", icon: VolunteerActivismRounded, tone: "#A33A12", back: "#FDE9E0", group: "life" },
 +  { to: "/cgmi/testimonies", label: life.testimonies.open, hint: life.testimonies.hint, can: "usePrayer", icon: CelebrationRounded, tone: "#8A5300", back: "#FFF1D2", group: "life" },
 +  { to: "/cgmi/find-a-branch", label: life.finder.open, hint: life.finder.hint, can: "readUnits", icon: TravelExploreRounded, tone: "#0B6270", back: "#DDF3F6", group: "life" },
@@ -5809,6 +6004,11 @@ index 0000000..aa559c4
 +const Bell: React.FC = () => {
 +  const { data } = useQuery<{ unread: number }, Error>({ queryKey: ["cgmi-unread"], queryFn: () => cgmiGet("/notices/unread"), retry: false, refetchInterval: 120000 }), n = data?.unread || 0;
 +  return <IconButton component={Link} to="/cgmi/notices" aria-label={life.notices.unread(n)} sx={{ width: 44, height: 44 }}><Badge badgeContent={n} color="error" max={99}><NotificationsRounded /></Badge></IconButton>;
++};
++
++const ChatButton: React.FC = () => {
++  const { data } = useQuery<{ unread: number }, Error>({ queryKey: ["cgmi-chat-unread"], queryFn: () => cgmiGet("/chat/unread"), retry: false, refetchInterval: 60000 }), n = data?.unread || 0;
++  return <IconButton component={Link} to="/cgmi/chat" aria-label={chat.unread(n)} sx={{ width: 44, height: 44 }}><Badge badgeContent={n} color="error" max={99}><ForumRounded /></Badge></IconButton>;
 +};
 +
 +const SHORT: Record<string, string> = { "/cgmi/report": text.ui.reportShort, "/cgmi/all-branches": text.reports.branches, "/cgmi/feed": life.feed.short, "/cgmi/prayer": life.prayer.short };
@@ -5845,7 +6045,7 @@ index 0000000..aa559c4
 +      </Box>
 +      <Box component="header" sx={{ position: "sticky", top: 0, zIndex: 10, display: "flex", alignItems: "center", justifyContent: { xs: "space-between", md: "flex-end" }, gap: 1.5, px: 2, height: 60, bgcolor: "rgba(255,255,255,.94)", borderBottom: "1px solid " + color.line }}>
 +        <Box sx={{ display: { md: "none" } }}><Brand /></Box>
-+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>{me.data && <Bell />}<ButtonBase component={Link} to="/profile" aria-label={text.ui.account} sx={{ gap: 1.25, borderRadius: 3, p: 0.75 }}>
++        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>{can("useChat") && <ChatButton />}{me.data && <Bell />}<ButtonBase component={Link} to="/profile" aria-label={text.ui.account} sx={{ gap: 1.25, borderRadius: 3, p: 0.75 }}>
 +          <Box sx={{ display: { xs: "none", sm: "block" }, textAlign: "right" }}><Box sx={{ fontWeight: 600, fontSize: 14 }}>{UserHelper.user?.firstName} {UserHelper.user?.lastName}</Box>{role && <Box sx={{ fontSize: 12, color: "text.secondary" }}>{text.ui.roles[role.role]}</Box>}</Box>
 +          <Avatar sx={{ width: 38, height: 38, bgcolor: color.brand, fontSize: 15, fontWeight: 700 }}>{initials}</Avatar>
 +        </ButtonBase></Box>
@@ -6634,6 +6834,49 @@ index 0000000..bbd9f67
 +    signInPoints: ["Headcounts for every service", "Follow-up for every first-timer", "Weekly reports for every branch"]
 +  },
 +  levels: { HQ: "Headquarters", NATIONAL: "National", REGION: "Region", BRANCH: "Branch" }
++};
+diff --git a/src/cgmi/textChat.ts b/src/cgmi/textChat.ts
+new file mode 100644
+index 0000000..ba41d8a
+--- /dev/null
++++ b/src/cgmi/textChat.ts
+@@ -0,0 +1,37 @@
++/** Words for the chat pages. */
++export const chat = {
++  open: "Chat",
++  hint: "Write to the church admin or the pastor",
++  unread: (n: number) => (n === 0 ? "Chat" : "Chat, " + n + " new"),
++  back: "All chats",
++  notYours: "Chat is for people of a branch. Headquarters takes no part and cannot read chats.",
++  agreeTitle: "Before you start",
++  agree: "I agree, turn on chat",
++  under18: "Chat is only for people who are 18 or older. Please ask your parent or guardian to contact the church.",
++  requests: "Chat requests",
++  people: "People",
++  find: "Find a person",
++  none: "There is nobody to chat with here yet.",
++  noMatch: "Nobody matches.",
++  you: "You: ",
++  note: "Reason: ",
++  approve: "Approve",
++  decline: "Decline",
++  close: "Close chat",
++  closeAsk: (name: string) => "Close the chat with " + name + "? They can still read it, but must send a new request before they can write to you again.",
++  states: { REQUESTED: "Waiting for approval", DECLINED: "Not approved", CLOSED: "Closed", OPEN: "", NONE: "" } as Record<string, string>,
++  needsAsk: "Ask first",
++  askTitle: "Ask to chat with the pastor",
++  askHelp: "The pastor will see your request and decide. You will get a notice.",
++  askAgain: { NONE: "", DECLINED: "The pastor did not approve your last request. You can ask again.", CLOSED: "The pastor has closed this chat. To continue, send a new request." } as Record<string, string>,
++  reason: "What is it about? (you may leave this empty)",
++  ask: "Send request",
++  waiting: "Your request has been sent. You can write here once the pastor approves it.",
++  reopens: "This chat is not open. If you write, it opens and they can answer.",
++  write: "Write a message",
++  send: "Send",
++  empty: "No messages yet.",
++  earlier: "Show earlier messages",
++  seen: "Seen",
++  offline: "No connection. New messages will appear when it is back."
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755

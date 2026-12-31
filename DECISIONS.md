@@ -218,3 +218,13 @@ Also found:
 - **The server uses Firebase's HTTP v1 API directly,** without Google's server library (`cgmi-core/src/notices/firebase.ts`). The private key is `FIREBASE_KEY` in `.env`.
 - **The page asks the app through a prompt that starts with `cgmi-app:`,** answered only for the demo's own address. No Java object is opened to web pages.
 - **The app is now built with Google's own tools** (Gradle, Android SDK) inside Docker. Debian's older tools cannot read the Firebase library.
+
+## 011: Chat (31/12/2026)
+
+- **Who may write is worked out from today's roles, on every request.** Members and the church admin write directly, and so do the church admin and the pastor. Finance officers and follow-up workers count as members. Anyone else needs the pastor's approval, and a new request after the pastor closes the chat.
+- **The pastor writing first opens the chat.** Our choice, since the request is there to protect the pastor's time.
+- **Each chat belongs to two people, not to a role.** A new church admin does not see the old one's chats. HQ and overseers take no part.
+- **Adults only.** Everyone confirms once that they are 18 or older. Their own ChurchApps record is checked then, and a child is refused and cannot be found by leaders. A record without a birth date rests on the person's word.
+- **Notices never hold names or words,** and only one is sent until the chat is read. The audit log holds that a chat was opened, declined or closed, not what was said.
+- **Messages cannot be edited or deleted.** Whoever runs the server can still read the database, so the wording says "in the app". How long to keep chats is a question for the lawyer.
+- **New messages are fetched every 4 seconds** while a chat is open. No new service to run.

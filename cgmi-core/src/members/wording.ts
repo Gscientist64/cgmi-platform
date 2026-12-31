@@ -11,4 +11,5 @@ export const WORDING = {
 };
 export const EMAIL_WORDING = "DRAFT-1: I agree to receive church notices by email. I can turn this off at any time.";
 export const PUSH_WORDING = "DRAFT-1: I agree to receive church notices as pop-ups on this device. I can turn this off at any time.";
+export const CHAT_WORDING = "DRAFT-1: I am 18 or older. I agree that the church keeps the messages I write here. In the app, only the person I write to and I can read them.";
 export const TESTIMONY_WORDING = "DRAFT-1: I agree that my church may show this testimony to everyone in my branch who uses the app, after a church leader has read it. I can take it back at any time.";

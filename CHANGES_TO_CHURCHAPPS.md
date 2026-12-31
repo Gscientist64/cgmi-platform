@@ -56,6 +56,7 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 
 - `src/cgmi/MessagesPage.tsx` now opens on Bulk SMS, WhatsApp Broadcast, In-App Notifications and Phonebooks. New files in `src/cgmi/`: `Phonebooks`, `AppMessages`, `PushInvite` (the offer on Home to turn on pop-ups) and `textMessages.ts`.
 - `push.ts` asks the Android app, from version 5, to show pop-ups. Browsers work as before.
+- `ChatPage.tsx` and `textChat.ts`: the chat pages, one route in `src/Authenticated.tsx`, and a chat button in `Shell.tsx`.
 
 **Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 

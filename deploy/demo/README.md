@@ -75,7 +75,8 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 6. **Pastor:** open Home. Only Benin Central is there.
 7. **HQ:** open Home. Every branch is compared there. Open All branches for the totals side by side.
 8. **Church admin:** open Messages, then Bulk SMS. Choose the Choir phonebook. Show the number of people and the cost before anything is sent.
-9. **Pop-up on a phone:** beforehand, open the link in Chrome on the phone, sign in as Member and tap **Turn on** on Home. Close Chrome. As church admin, open Messages, then In-App Notifications, and send one.
+9. **Chat:** as Pastor, open Chat and approve the usher's request. As Member, write to the church admin. Then close a chat as Pastor and show that the member must ask again.
+10. **Pop-up on a phone:** beforehand, open the link in Chrome on the phone, sign in as Member and tap **Turn on** on Home. Close Chrome. As church admin, open Messages, then In-App Notifications, and send one.
 
 ## Five more minutes: church life and money
 

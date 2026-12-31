@@ -58,6 +58,7 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | WhatsApp official API with approved templates | built 31/12/2026, practice mode |
 | Phonebooks: departments, workers, pastors | built 31/12/2026 |
 | In-app notifications from a branch to its app users | built 31/12/2026 |
+| Chat with the church admin, and with the pastor after a request | built 31/12/2026 |
 | Email and push notifications | built 30/12/2026, practice mode |
 | Service reminders, wedding anniversaries | 2 |
 | Automatic fallback from WhatsApp to SMS | 3 |
