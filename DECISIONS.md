@@ -200,3 +200,12 @@ Also found:
 - **Prayer requests are hidden from HQ and overseers.** Only the roles named on the request, held at that branch, can read it. The words are not in the audit log or in notices.
 - **Email through Brevo's web API and pop-ups by the Web Push standard,** both without a new dependency. The encryption matches the worked example in RFC 8291. Neither has been sent for real yet.
 - **Real sending needs `MESSAGING_LIVE=true` and the channel named in `MESSAGING_CHANNELS`.** Our server sends pop-ups only to Google, Mozilla, Apple and Microsoft addresses.
+
+## 009: Phonebooks, WhatsApp broadcasts and in-app notifications (31/12/2026)
+
+- **A phonebook holds only member ids.** Names and numbers are read from ChurchApps at each send, so they are never out of date and there is no second copy. "All church members" is always there and is not stored.
+- **Being on a phonebook is not consent.** SMS and WhatsApp each still need that person's own recorded consent. People under 18 are left out.
+- **A WhatsApp broadcast is one message to each person** through Meta's official Cloud API, with wording Meta has approved in advance (`cgmi-core/src/messages/whatsapp.ts`). Real sending needs a verified Meta business account and a dedicated number.
+- **No delivery reports for WhatsApp yet.** Meta sends them to a public address, which needs the real server. Until then the history shows only that a message was sent.
+- **SMS and WhatsApp are switched on separately** in `MESSAGING_CHANNELS`, each with its own test numbers, price and daily limit.
+- **In-app notifications go to people with a role at the branch.** Pop-ups use the Web Push standard, so they work in a browser or the installed web app, not inside the Android test app.

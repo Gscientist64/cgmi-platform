@@ -1,4 +1,4 @@
-export interface Outgoing { from: string; to: string; body: string; unicode: boolean }
+export interface Outgoing { from: string; to: string; body: string; unicode: boolean; /** WhatsApp: what fills the approved wording. */ fields?: string[] }
 export type Delivery = "DELIVERED" | "FAILED" | "WAITING";
 /** All sending goes through this, so a provider can be swapped. Any other error than the two below means it may have gone. */
 export interface MessageProvider {
@@ -22,7 +22,7 @@ export class ConsoleProvider implements MessageProvider {
   async status(): Promise<Delivery> { return "DELIVERED"; }
 }
 
-const NEVER_LEFT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
+export const NEVER_LEFT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
 
 /** BulkSMSNigeria API v2, from its public page https://www.bulksmsnigeria.com/api, read 29/12/2026. One person per call, so each has their own status. */
 export class BulkSmsNigeria implements MessageProvider {
@@ -57,9 +57,16 @@ export class BulkSmsNigeria implements MessageProvider {
   }
 }
 
+/** What SMS and WhatsApp share. */
+export interface Channel {
+  provider: MessageProvider; priceKobo: number; dailyLimitKobo: number;
+  /** When set, every other number is blocked. Null means anyone. */
+  testNumbers: Set<string> | null;
+}
 export interface SmsSetup {
   provider: MessageProvider; from: string; priceKobo: number; dailyLimitKobo: number;
   /** When set, every other number is blocked. Null means anyone. */
   testNumbers: Set<string> | null;
   now: () => Date;
+  whatsapp: Channel;
 }

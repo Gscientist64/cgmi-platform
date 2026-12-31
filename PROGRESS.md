@@ -147,3 +147,15 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - **Live map** from OpenStreetMap, free and without an account, using Leaflet (approved by the owner). Pins for branches, the person's own position after Near me, and tapping the map to place a church. About 44 KB plus map pictures, only when opened. The list works without it. Checked with real map pictures, with the map service blocked, and without a connection.
 - **Real churches:** the finder now lists 128 real CGMI churches in Nigeria from open public map data (Overture Maps, OpenStreetMap), made by `tools/churches`. 28 positions are good, 69 approximate, and 31 have only an address because the public pin was wrong or vague. The page says they are not confirmed by CGMI. A branch that lists itself replaces its public entry. The three invented branches are no longer listed. 205 tests pass.
 - **Known gaps:** the church says it has over a thousand branches, so most are missing. HQ cannot yet correct or hide a public entry in the app. An official list from HQ would be better.
+
+## Messages: SMS, WhatsApp, app notifications, phonebooks (31/12/2026)
+
+- **Messages opens on four choices:** Bulk SMS, WhatsApp Broadcast, In-App Notifications and Phonebooks.
+- **Phonebooks** for departments, church workers, pastors or anything else, by ticking members. "All church members" is always there. Consent, stop requests and age are still checked at every send.
+- **WhatsApp broadcast** to a phonebook, with people and cost shown first. Practice mode only.
+- **App notifications** to everyone, workers or pastors of one branch. A real pop-up reached Edge on the laptop 6 seconds after sending, with the app closed. Chrome received one too, but Windows has Chrome's notifications turned off on this laptop, so it was not shown.
+- 216 tests pass, including wrong roles and wrong branches. Pages checked in a phone-sized browser as church admin, member and finance officer.
+- **Not checked:** a pop-up on a real phone, and any real SMS or WhatsApp message.
+- **Known gaps:** the Android test app cannot show pop-ups. A pop-up belongs to the web address where it was turned on, so each new demo link needs it turned on again. App notifications reach people with a role at the branch, not every name on the member list. WhatsApp has no delivery reports yet.
+- **Needed from the owner:** a verified Meta business account, a dedicated WhatsApp number and approved wording; a BulkSMSNigeria account.
+- **Next:** how branches operate.

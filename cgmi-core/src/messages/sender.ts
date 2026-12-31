@@ -1,7 +1,8 @@
 import type pg from "pg";
 import { countParts, render } from "./parts.ts";
-import { Refused, type SmsSetup, Unreachable } from "./provider.ts";
-import { STOPPED } from "./recipients.ts";
+import { type Channel, type MessageProvider, Refused, type SmsSetup, Unreachable } from "./provider.ts";
+import { type Consent, STOPPED } from "./recipients.ts";
+import { fields, fill } from "./whatsapp.ts";
 
 const LAGOS = "Africa/Lagos";
 const REFUSALS_BEFORE_STOP = 5;
@@ -18,11 +19,15 @@ export async function sendRound(pool: pg.Pool, sms: SmsSetup): Promise<void> {
     if (!locked) return;
     // We hold the lock, so nobody is sending. Rows left here were cut off midway; sending again could charge and disturb someone twice.
     await db.query("UPDATE message_recipients SET status = 'UNKNOWN', reason = 'cut off' WHERE status = 'SENDING'");
+    const waiting = new Set<string>(); // providers that cannot be reached now; the other channel goes on
     for (;;) {
-      const m = (await db.query("SELECT m.id, m.body, m.confirmed_at AS at, s.contact_phone AS contact FROM messages m JOIN sms_settings s ON s.branch_id = m.branch_id WHERE m.status = 'QUEUED' ORDER BY m.confirmed_at LIMIT 1")).rows[0];
+      const m = (await db.query("SELECT m.id, m.body, m.confirmed_at AS at, m.provider, u.name AS branch, s.contact_phone AS contact FROM messages m JOIN sms_settings s ON s.branch_id = m.branch_id JOIN units u ON u.id = m.branch_id WHERE m.status = 'QUEUED' AND NOT m.provider = ANY($1) ORDER BY m.confirmed_at LIMIT 1", [[...waiting]])).rows[0];
       if (!m) break;
       if (lagosDay(m.at) !== lagosDay(sms.now())) { await stop(db, m.id, "too late"); continue; } // yesterday's news or birthday
-      if (!sendingHours(sms.now()) || !(await sendMessage(db, sms, m))) break;
+      if (!sendingHours(sms.now())) break;
+      const channel = [sms, sms.whatsapp].find((c) => c.provider.name === m.provider);
+      if (!channel) { await stop(db, m.id, "sender changed"); continue; } // agreed to for another provider or price
+      if (!(await sendMessage(db, sms, channel, m))) waiting.add(m.provider);
     }
     await checkDeliveries(db, sms);
     await db.query("UPDATE messages SET status = 'EXPIRED' WHERE status = 'DRAFT' AND created_at < now() - interval '1 hour'");
@@ -39,20 +44,21 @@ const stop = async (db: pg.ClientBase, id: string, reason: string) => {
 };
 
 /** False when the provider cannot be reached; the rest waits for the next round. */
-async function sendMessage(db: pg.ClientBase, sms: SmsSetup, m: { id: string; body: string; contact: string }): Promise<boolean> {
+async function sendMessage(db: pg.ClientBase, sms: SmsSetup, channel: Channel, m: { id: string; body: string; branch: string; contact: string }): Promise<boolean> {
   let refusals = 0;
+  const byWhatsApp = channel === sms.whatsapp, consent: Consent = byWhatsApp ? "WHATSAPP" : "SMS";
   for (;;) {
     if (!sendingHours(sms.now())) return false;
     const r = (await db.query("UPDATE message_recipients SET status = 'SENDING' WHERE id = (SELECT id FROM message_recipients WHERE message_id = $1 AND status = 'QUEUED' ORDER BY id LIMIT 1 FOR UPDATE) RETURNING id, phone, first_name, churchapps_person_id AS person, first_timer_id AS ft, branch_id AS branch", [m.id])).rows[0];
     if (!r) { await db.query("UPDATE messages SET status = 'DONE', finished_at = now() WHERE id = $1", [m.id]); return true; }
     const set = (status: string, reason: string | null = null) => db.query("UPDATE message_recipients SET status = $2, reason = $3 WHERE id = $1", [r.id, status, reason]);
     // They may have changed their mind since the preview.
-    const now = r.phone && (await db.query(`SELECT c.granted AND NOT ${STOPPED} AS ok FROM (SELECT granted, recorded_at, obtained_on FROM consents WHERE branch_id = $2 AND kind = 'SMS' AND (churchapps_person_id = $3 OR first_timer_id = $4) ORDER BY id DESC LIMIT 1) c`, [r.phone, r.branch, r.person, r.ft])).rows[0];
+    const now = r.phone && (await db.query(`SELECT c.granted AND NOT ${STOPPED} AS ok FROM (SELECT granted, recorded_at, obtained_on FROM consents WHERE branch_id = $2 AND kind = $5 AND (churchapps_person_id = $3 OR first_timer_id = $4) ORDER BY id DESC LIMIT 1) c`, [r.phone, r.branch, r.person, r.ft, consent])).rows[0];
     if (!now?.ok) { await set("SKIPPED", "consent withdrawn"); continue; }
-    if (sms.testNumbers && !sms.testNumbers.has(r.phone)) { await set("SKIPPED", "not a test number"); continue; }
-    const body = render(m.body, r.first_name ?? "", m.contact);
+    if (channel.testNumbers && !channel.testNumbers.has(r.phone)) { await set("SKIPPED", "not a test number"); continue; }
+    const values = byWhatsApp ? fields(m.body, r.first_name ?? "", m.branch, m.contact) : undefined, body = values ? fill(values) : render(m.body, r.first_name ?? "", m.contact);
     try {
-      const sent = await sms.provider.send({ from: sms.from, to: r.phone, body, unicode: countParts(body).unicode });
+      const sent = await channel.provider.send({ from: sms.from, to: r.phone, body, unicode: countParts(body).unicode, fields: values });
       await db.query("UPDATE message_recipients SET status = 'SENT', provider_id = $2, cost_kobo = $3, sent_at = now(), check_after = now() + interval '20 seconds' WHERE id = $1", [r.id, sent.id, sent.costKobo]);
       refusals = 0;
     } catch (e) {
@@ -66,9 +72,12 @@ async function sendMessage(db: pg.ClientBase, sms: SmsSetup, m: { id: string; bo
 
 /** Asks after about 20 seconds, then less and less often, for two days. */
 async function checkDeliveries(db: pg.ClientBase, sms: SmsSetup) {
-  const { rows } = await db.query("SELECT r.id, r.provider_id FROM message_recipients r JOIN messages m ON m.id = r.message_id WHERE r.status = 'SENT' AND r.check_after <= now() AND m.provider = $1 ORDER BY r.check_after LIMIT 50", [sms.provider.name]);
+  for (const { provider } of [sms, sms.whatsapp]) await checkProvider(db, provider);
+}
+async function checkProvider(db: pg.ClientBase, provider: MessageProvider) {
+  const { rows } = await db.query("SELECT r.id, r.provider_id FROM message_recipients r JOIN messages m ON m.id = r.message_id WHERE r.status = 'SENT' AND r.check_after <= now() AND m.provider = $1 ORDER BY r.check_after LIMIT 50", [provider.name]);
   for (const r of rows) {
-    const state = await sms.provider.status(r.provider_id).catch(() => "WAITING" as const);
+    const state = await provider.status(r.provider_id).catch(() => "WAITING" as const);
     if (state === "WAITING") await db.query("UPDATE message_recipients SET checks = checks + 1, check_after = CASE WHEN sent_at < now() - interval '2 days' THEN NULL ELSE now() + least(interval '6 hours', interval '30 seconds' * power(2, least(checks, 12))) END WHERE id = $1", [r.id]);
     else await db.query("UPDATE message_recipients SET status = $2, check_after = NULL WHERE id = $1", [r.id, state]);
   }

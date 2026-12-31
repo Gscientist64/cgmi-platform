@@ -44,7 +44,7 @@ export class WebPush implements PushProvider {
   async send(to: Device, n: Note) {
     // Encrypted messages have a size limit of about 4 kB, and a pop-up shows only a line or two.
     const text = JSON.stringify({ title: n.title.slice(0, 120), body: n.body.slice(0, 200), link: n.link });
-    const r = await post(to.endpoint, { Authorization: await signedHeader(this.#keys, to.endpoint), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400" }, new Uint8Array(encrypt(text, to)));
+    const r = await post(to.endpoint, { Authorization: await signedHeader(this.#keys, to.endpoint), "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: "86400", Urgency: "high" }, new Uint8Array(encrypt(text, to)));
     if (r.status === 404 || r.status === 410) throw new Gone("HTTP " + r.status);
     if (r.status >= 400 && r.status < 500) throw new Refused("HTTP " + r.status);
     if (!r.ok) throw new Error("No clear answer");

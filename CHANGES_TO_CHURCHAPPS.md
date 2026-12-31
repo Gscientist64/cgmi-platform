@@ -52,6 +52,10 @@ Our changes live as patches in `churchapps/patches/`. `churchapps/setup.sh` down
 - `src/Authenticated.tsx`: nine more CGMI routes. `Shell.tsx` groups the menu and shows a bell.
 - Pop-ups use ChurchApps' own `public/sw.js`, unchanged. A browser holds one subscription, so turning ours on replaces any made from the ChurchApps profile page.
 
+**13. Messages choices (31/12/2026)**
+
+- `src/cgmi/MessagesPage.tsx` now opens on Bulk SMS, WhatsApp Broadcast, In-App Notifications and Phonebooks. New files in `src/cgmi/`: `Phonebooks`, `AppMessages`, `PushInvite` (the offer on Home to turn on pop-ups) and `textMessages.ts`.
+
 **Closed without changing ChurchApps:** sign-up, public pages and adding branches are controlled by the gate in `cgmi-core/src/gate.ts`. After an update, check that its short list of open addresses still fits, and run the leak test through the front door.
 
 **Building:** always use `deploy/build-admin.sh`. Without its `selfhost` setting, the app reports to ChurchApps' own Sentry account.

@@ -55,7 +55,9 @@ Phases: **1** = MVP, **2** = after the pilot, **3** = later.
 | Bulk SMS by group, with cost preview and history | 1 |
 | Birthday and first-timer messages | 1 |
 | WhatsApp click-to-chat | 1 |
-| WhatsApp official API with approved templates | 2 |
+| WhatsApp official API with approved templates | built 31/12/2026, practice mode |
+| Phonebooks: departments, workers, pastors | built 31/12/2026 |
+| In-app notifications from a branch to its app users | built 31/12/2026 |
 | Email and push notifications | built 30/12/2026, practice mode |
 | Service reminders, wedding anniversaries | 2 |
 | Automatic fallback from WhatsApp to SMS | 3 |

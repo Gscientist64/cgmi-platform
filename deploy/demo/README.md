@@ -26,7 +26,9 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 - A free Pinggy link **closes after 60 minutes**. Its first page is a caution that also shows this laptop's internet address: tap **Enter site**. Send the link only to people trying the demo.
 - These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
-- SMS, email and pop-ups are in practice mode. Nothing is sent.
+- SMS, WhatsApp broadcasts and email are in practice mode. Nothing is sent.
+- **Pop-up notifications can be real.** They are on when `run\.env` has `MESSAGING_LIVE=true`, `MESSAGING_CHANNELS=push` and the two `VAPID` keys. They work in Chrome on a phone, not inside the Android test app.
+- Pop-ups belong to one web address. After a new link, turn them on again on the phone.
 - **WhatsApp buttons open WhatsApp with an invented number. Do not send anything.**
 - Do `.\demo reset` the day before a presentation, so that the dates are fresh.
 
@@ -70,7 +72,8 @@ First-time setup: `.\demo setup <release file made by deploy/release.sh>`
 5. **Pastor:** open Weekly report. Compare with the week before.
 6. **Pastor:** open Home. Only Benin Central is there.
 7. **HQ:** open Home. Every branch is compared there. Open All branches for the totals side by side.
-8. **HQ:** open Messages. Show the number of people and the cost before anything is sent.
+8. **Church admin:** open Messages, then Bulk SMS. Choose the Choir phonebook. Show the number of people and the cost before anything is sent.
+9. **Pop-up on a phone:** beforehand, open the link in Chrome on the phone, sign in as Member and tap **Turn on** on Home. Close Chrome. As church admin, open Messages, then In-App Notifications, and send one.
 
 ## Five more minutes: church life and money
 

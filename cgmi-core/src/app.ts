@@ -15,7 +15,9 @@ import { careRoutes } from "./care/routes.ts";
 import { feedRoutes } from "./feed/routes.ts";
 import { moneyRoutes } from "./money/routes.ts";
 import type { NoticeSetup } from "./notices/provider.ts";
+import { appMessageRoutes } from "./notices/app-messages.ts";
 import { noticeRoutes } from "./notices/routes.ts";
+import { phonebookRoutes } from "./phonebooks/routes.ts";
 import { placeRoutes } from "./places/routes.ts";
 import { teamRoutes } from "./team/routes.ts";
 
@@ -145,6 +147,8 @@ export function createApp(options: { pool: pg.Pool; jwtSecret: string; churchApp
   app.use(firstTimerRoutes(pool));
   app.use(reportRoutes(pool));
   app.use(messageRoutes(pool, options.churchAppsUrl, options.sms));
+  app.use(phonebookRoutes(pool, options.churchAppsUrl));
+  app.use(appMessageRoutes(pool, options.notices));
   app.use(feedRoutes(pool));
   app.use(careRoutes(pool));
   app.use(placeRoutes(pool));

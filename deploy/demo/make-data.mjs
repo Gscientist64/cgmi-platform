@@ -59,6 +59,11 @@ for (const [i, [place, region, size]] of places.entries()) {
     }
   }
   await call("POST", at + "/sms-settings", token, { contactPhone: phone() });
+  for (const [name, kind, from, to] of [["Pastors", "PASTORS", 0, 3], ["Church workers", "WORKERS", 0, 12], ["Choir", "DEPARTMENT", 4, 14], ["Ushers", "DEPARTMENT", 12, 20]]) {
+    const book = randomUUID(); await call("POST", at + "/phonebooks", token, { id: book, name, kind });
+    const { people } = await call("GET", `${at}/phonebooks/${book}/people`, token);
+    await call("POST", `${at}/phonebooks/${book}/people`, token, { add: people.filter((p) => p.phone).slice(from, to).map((p) => p.id), remove: [] });
+  }
   const states = ["JOINED", "VISITED", "JOINED", "NO_ANSWER", "VISITED", "CONTACTED", null];
   for (const [k, status] of states.entries()) {
     const id = randomUUID();

@@ -3186,6 +3186,82 @@ index 0000000..96d1199
 +  const me = useMe();
 +  return <BranchPage title={t.open}>{(id) => <>{me.data?.can.includes("readDashboard") && <AllBranches />}<Books branchId={id} /></>}</BranchPage>;
 +};
+diff --git a/src/cgmi/AppMessages.tsx b/src/cgmi/AppMessages.tsx
+new file mode 100644
+index 0000000..9f7a0ba
+--- /dev/null
++++ b/src/cgmi/AppMessages.tsx
+@@ -0,0 +1,70 @@
++import React from "react";
++import { Alert, Box, Button, MenuItem, TextField, Typography } from "@mui/material";
++import FactCheckRounded from "@mui/icons-material/FactCheckRounded";
++import HistoryRounded from "@mui/icons-material/HistoryRounded";
++import NotificationsActiveRounded from "@mui/icons-material/NotificationsActiveRounded";
++import PeopleRounded from "@mui/icons-material/PeopleRounded";
++import { useQuery } from "@tanstack/react-query";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { FormDialog, problem, Said, useSameId, useWork } from "./forms";
++import { words } from "./textMessages";
++import { Card, color, Empty, Failed, Tile, Tiles, Waiting } from "./ui";
++
++const t = words.notify;
++interface Item { id: string; title: string; body: string; sentAt: string; sentBy: string; to: string; people: number; read: number; popups: number; waiting: number }
++interface Audience { people: number; push: number; live: boolean }
++
++export const AppMessages: React.FC<{ branchId: string }> = ({ branchId }) => {
++  const base = "/branches/" + branchId + "/app-messages", sameId = useSameId();
++  const { data, error, refetch } = useQuery<{ live: boolean; items: Item[] }, Error>({ queryKey: ["cgmi-app-messages", branchId], queryFn: () => cgmiGet(base), retry: false, refetchInterval: (query) => (query.state.data?.items.some((i) => i.waiting) ? 3000 : false) });
++  const [to, setTo] = React.useState("EVERYONE"), [title, setTitle] = React.useState(""), [body, setBody] = React.useState(""), [seen, setSeen] = React.useState<Audience | null>(null);
++  const checking = useWork(), sending = useWork();
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const check = () => {
++    if (!title.trim() || !body.trim()) { checking.setNotice(problem(t.need)); return; }
++    void checking.run(async () => { sending.setNotice(null); setSeen(await cgmiGet(base + "/audience?to=" + to)); });
++  };
++  const send = () => void sending.run(async () => {
++    const message = { to, title, body };
++    await cgmiPost(base, { id: sameId(message), ...message, people: seen!.people });
++    setSeen(null); setTitle(""); setBody("");
++    checking.setNotice({ severity: "success", message: t.sent });
++    await refetch();
++  });
++  return (
++    <>
++      {!data.live && <Alert severity="warning" sx={{ mb: 2 }}>{t.pretend}</Alert>}
++      <Card icon={NotificationsActiveRounded} title={t.compose}>
++        <TextField select fullWidth margin="normal" label={t.to} value={to} onChange={(e) => setTo(e.target.value)}>{Object.entries(t.tos).map(([k, label]) => <MenuItem key={k} value={k} sx={{ whiteSpace: "normal" }}>{label}</MenuItem>)}</TextField>
++        <TextField fullWidth margin="normal" label={t.title} value={title} onChange={(e) => setTitle(e.target.value)} slotProps={{ htmlInput: { maxLength: 80 } }} />
++        <TextField fullWidth multiline minRows={3} margin="normal" label={t.body} value={body} onChange={(e) => setBody(e.target.value)} slotProps={{ htmlInput: { maxLength: 600 } }} />
++        <Button fullWidth size="large" variant="contained" startIcon={<FactCheckRounded />} disabled={checking.busy} sx={{ mt: 1 }} onClick={check}>{t.check}</Button>
++        <Said notice={checking.notice} />
++      </Card>
++      <Card icon={HistoryRounded} title={t.history}>
++        {data.items.length === 0 && <Empty icon={NotificationsActiveRounded}>{t.none}</Empty>}
++        <Box data-testid="cgmi-app-messages">
++          {data.items.map((i) => (
++            <Box key={i.id} sx={{ py: 1.5, "& + &": { borderTop: "1px solid " + color.line } }}>
++              <Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{i.title}</Typography>
++              <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{i.body}</Typography>
++              <Typography sx={{ fontSize: 14, mt: 0.5 }}>{t.counts(i.people, i.popups, i.read)}</Typography>
++              <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{[new Date(i.sentAt).toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }), i.sentBy, t.tos[i.to]].join(" · ")}</Typography>
++            </Box>
++          ))}
++        </Box>
++      </Card>
++      {seen && (
++        <FormDialog title={t.check} onClose={() => setSeen(null)} busy={sending.busy || seen.people === 0} notice={sending.notice} action={t.send} onSave={send}>
++          {seen.people === 0 ? <Alert severity="info" action={<Button onClick={() => setSeen(null)}>OK</Button>}>{t.nobody}</Alert> : (
++            <>
++              <Tiles><Tile icon={PeopleRounded} label={t.see} value={seen.people} /><Tile icon={NotificationsActiveRounded} tone="#8A5300" back="#FFF1D2" label={t.pop} value={seen.live ? seen.push : 0} /></Tiles>
++              <Box sx={{ p: 2, mb: 2, borderRadius: 3, bgcolor: color.brandSoft }}><Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{title}</Typography><Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{body}</Typography></Box>
++              <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{!seen.live ? t.pretend : seen.push ? t.free : t.noPop}</Typography>
++            </>
++          )}
++        </FormDialog>
++      )}
++    </>
++  );
++};
 diff --git a/src/cgmi/BranchPage.tsx b/src/cgmi/BranchPage.tsx
 new file mode 100755
 index 0000000..30d8c1d
@@ -3395,11 +3471,12 @@ index 0000000..0bbf890
 +export const TestimoniesPage: React.FC = () => <BranchPage title={s.open}>{(id) => <Testimonies branchId={id} />}</BranchPage>;
 diff --git a/src/cgmi/CgmiPage.tsx b/src/cgmi/CgmiPage.tsx
 new file mode 100755
-index 0000000..037a715
+index 0000000..50a9e20
 --- /dev/null
 +++ b/src/cgmi/CgmiPage.tsx
-@@ -0,0 +1,167 @@
+@@ -0,0 +1,169 @@
 +import React from "react";
++import { PushInvite } from "./PushInvite";
 +import { Alert, Box, Button, ButtonBase, Chip, Typography } from "@mui/material";
 +import AccountTreeRounded from "@mui/icons-material/AccountTreeRounded";
 +import BarChartRounded from "@mui/icons-material/BarChartRounded";
@@ -3545,6 +3622,7 @@ index 0000000..037a715
 +      <Hero place={many ? me.data.roles[0]?.unitName : branch?.name} />
 +      {data.length === 0 && <Alert severity="info" sx={{ mb: 2 }}>{text.empty}</Alert>}
 +      {many ? <HqHome /> : branch && <BranchHome branchId={branch.id} can={me.data.can} />}
++      <PushInvite />
 +      <WhatsOn />
 +      <Typography variant="h5" component="h2" sx={{ mt: 3, mb: 1.5 }}>{t.what}</Typography>
 +      <Actions can={me.data.can} />
@@ -4692,13 +4770,13 @@ index 0000000..73149d9
 +  );
 +};
 diff --git a/src/cgmi/MessagesPage.tsx b/src/cgmi/MessagesPage.tsx
-new file mode 100755
-index 0000000..8f247d5
+new file mode 100644
+index 0000000..4a15232
 --- /dev/null
 +++ b/src/cgmi/MessagesPage.tsx
-@@ -0,0 +1,196 @@
+@@ -0,0 +1,250 @@
 +import React from "react";
-+import { Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from "@mui/material";
++import { Alert, Box, Button, ButtonBase, Chip, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography } from "@mui/material";
 +import BlockRounded from "@mui/icons-material/BlockRounded";
 +import CakeRounded from "@mui/icons-material/CakeRounded";
 +import FactCheckRounded from "@mui/icons-material/FactCheckRounded";
@@ -4710,16 +4788,26 @@ index 0000000..8f247d5
 +import SendRounded from "@mui/icons-material/SendRounded";
 +import SmsRounded from "@mui/icons-material/SmsRounded";
 +import WavingHandRounded from "@mui/icons-material/WavingHandRounded";
++import ArrowBackRounded from "@mui/icons-material/ArrowBackRounded";
++import ContactPhoneRounded from "@mui/icons-material/ContactPhoneRounded";
++import NotificationsActiveRounded from "@mui/icons-material/NotificationsActiveRounded";
++import WhatsApp from "@mui/icons-material/WhatsApp";
 +import { useQuery, useQueryClient } from "@tanstack/react-query";
-+import { BranchPage } from "./BranchPage";
++import { useSearchParams } from "react-router-dom";
++import { AppMessages } from "./AppMessages";
++import { BranchPage, PageHead } from "./BranchPage";
 +import { cgmiGet, cgmiPost, CgmiError } from "./cgmiApi";
 +import { naira } from "./dates";
++import { Phonebooks, useBooks } from "./Phonebooks";
++import { useMe } from "./Shell";
 +import { text } from "./text";
-+import { Card, color, Empty, Failed, Tile, Tiles, Waiting } from "./ui";
++import { words } from "./textMessages";
++import { Card, color, Empty, Failed, IconBadge, Tile, Tiles, Waiting } from "./ui";
 +
 +const t = text.messages;
-+interface Sent { id: string; kind: string; audience: string; body: string; status: string; people: number; estimatedKobo: number; costKobo: number | null; live: boolean; confirmedAt: string; sentBy: string; counts: Record<string, number> }
-+interface Overview { live: boolean; testOnly: boolean; contactPhone: string | null; items: Sent[] }
++type Channel = "SMS" | "WHATSAPP";
++interface Sent { id: string; channel: Channel; kind: string; audience: string; body: string; status: string; people: number; estimatedKobo: number; costKobo: number | null; live: boolean; confirmedAt: string; sentBy: string; counts: Record<string, number> }
++interface Overview { live: boolean; testOnly: boolean; whatsapp: { live: boolean; testOnly: boolean }; contactPhone: string | null; items: Sent[] }
 +interface Suggestions { birthdays: string[]; welcome: string[] }
 +interface Preview { id: string | null; example: string | null; people: number; parts: number; shortParts: boolean; estimatedKobo: number; leftOut: Record<string, number> }
 +
@@ -4751,7 +4839,7 @@ index 0000000..8f247d5
 +  );
 +};
 +
-+const PreviewDialog: React.FC<{ base: string; preview: Preview; onClose: () => void; onSent: () => void }> = ({ base, preview, onClose, onSent }) => {
++const PreviewDialog: React.FC<{ channel: Channel; base: string; preview: Preview; onClose: () => void; onSent: () => void }> = ({ channel, base, preview, onClose, onSent }) => {
 +  const [error, setError] = React.useState("");
 +  const [busy, setBusy] = React.useState(false);
 +  const left = Object.entries(preview.leftOut).filter(([, n]) => n > 0);
@@ -4772,8 +4860,8 @@ index 0000000..8f247d5
 +      <DialogContent>
 +        {preview.people === 0 ? <Alert severity="info">{t.nobody}</Alert> : (
 +          <>
-+            <Tiles><Tile icon={PeopleRounded} label={text.ui.receive(preview.people)} value={preview.people.toLocaleString("en-NG")} /><Tile icon={PaymentsRounded} tone="#14663A" back="#DFF5E8" label={text.ui.costBeforeVat} value={naira(preview.estimatedKobo)} /></Tiles>
-+            <Typography variant="body2" sx={{ mb: 2 }}>{t.parts(preview.parts)}</Typography>
++            <Tiles><Tile icon={PeopleRounded} label={channel === "SMS" ? text.ui.receive(preview.people) : words.wa.receive(preview.people)} value={preview.people.toLocaleString("en-NG")} /><Tile icon={PaymentsRounded} tone="#14663A" back="#DFF5E8" label={text.ui.costBeforeVat} value={naira(preview.estimatedKobo)} /></Tiles>
++            <Typography variant="body2" sx={{ mb: 2 }}>{channel === "SMS" ? t.parts(preview.parts) : words.wa.price}</Typography>
 +            {preview.shortParts && <Alert severity="warning" sx={{ mb: 2 }}>{t.short}</Alert>}
 +            <Typography sx={{ whiteSpace: "pre-wrap", p: 2, mb: 2, borderRadius: "18px 18px 18px 4px", bgcolor: color.brandSoft, overflowWrap: "anywhere" }}>{preview.example}</Typography>
 +          </>
@@ -4781,7 +4869,7 @@ index 0000000..8f247d5
 +        {left.length > 0 && (
 +          <Box sx={{ mt: 1 }}>
 +            <Typography sx={{ fontWeight: "bold" }}>{t.leftOut}</Typography>
-+            {left.map(([reason, n]) => <Typography key={reason} variant="body2">{n} {t.reasons[reason]}</Typography>)}
++            {left.map(([reason, n]) => <Typography key={reason} variant="body2">{n} {channel === "WHATSAPP" && reason === "noConsent" ? words.wa.noConsent : t.reasons[reason]}</Typography>)}
 +          </Box>
 +        )}
 +        {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
@@ -4794,11 +4882,11 @@ index 0000000..8f247d5
 +  );
 +};
 +
-+const Compose: React.FC<{ base: string; branchId: string; onSent: () => void }> = ({ base, branchId, onSent }) => {
++const Compose: React.FC<{ channel: Channel; book: string; base: string; branchId: string; onSent: () => void; onBooks: () => void }> = ({ channel, book, base, branchId, onSent, onBooks }) => {
 +  const queryClient = useQueryClient();
-+  const suggestions = useQuery<Suggestions, Error>({ queryKey: ["cgmi-suggestions", branchId], queryFn: () => cgmiGet(base + "/message-suggestions"), retry: false });
++  const suggestions = useQuery<Suggestions, Error>({ queryKey: ["cgmi-suggestions", branchId], queryFn: () => cgmiGet(base + "/message-suggestions"), retry: false, enabled: channel === "SMS" }), books = useBooks(branchId);
 +  const groups = useQuery<{ id: string; name: string }[], Error>({ queryKey: ["cgmi-message-groups", branchId], queryFn: () => cgmiGet(base + "/message-groups"), retry: false });
-+  const [to, setTo] = React.useState("EVERYONE");
++  const [to, setTo] = React.useState(book ? "book:" + book : "EVERYONE");
 +  const [body, setBody] = React.useState("");
 +  const [preview, setPreview] = React.useState<Preview | null>(null);
 +  const [notice, setNotice] = React.useState<{ severity: "success" | "error"; message: string } | null>(null);
@@ -4814,7 +4902,7 @@ index 0000000..8f247d5
 +    setBusy(true);
 +    setNotice(null);
 +    try {
-+      const target = to.startsWith("group:") ? { kind: "BULK_GROUP", groupId: to.slice(6) } : t.templates[to] ? { kind: to } : { kind: "BULK", to };
++      const target = to.startsWith("book:") ? { kind: "BULK_PHONEBOOK", phonebookId: to.slice(5), channel } : to.startsWith("group:") ? { kind: "BULK_GROUP", groupId: to.slice(6), channel } : t.templates[to] ? { kind: to } : { kind: "BULK", to, channel };
 +      setPreview(await cgmiPost<Preview>(base + "/messages/preview", { ...target, body }));
 +    } catch (e) {
 +      setNotice({ severity: "error", message: messageOf(e) });
@@ -4827,9 +4915,12 @@ index 0000000..8f247d5
 +    <>
 +      {birthdays.length > 0 && <Alert severity="info" icon={<CakeRounded />} sx={{ mb: 1 }} action={<Button size="large" onClick={() => choose("BIRTHDAY")}>{t.write}</Button>}>{t.birthdays(some(birthdays))}</Alert>}
 +      {welcome.length > 0 && <Alert severity="info" icon={<WavingHandRounded />} sx={{ mb: 1 }} action={<Button size="large" onClick={() => choose("WELCOME")}>{t.write}</Button>}>{t.welcome(some(welcome))}</Alert>}
-+      <Card icon={SmsRounded} title={t.compose}>
-+        <TextField select fullWidth margin="normal" label={t.to} value={to} onChange={(e) => choose(e.target.value)}>
-+          {Object.entries(t.audiences).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
++      <Card icon={channel === "SMS" ? SmsRounded : WhatsApp} title={channel === "SMS" ? t.compose : words.wa.compose} action={<Button startIcon={<ContactPhoneRounded />} onClick={onBooks}>{words.makeBook}</Button>}>
++        {channel === "WHATSAPP" && <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{words.wa.how}</Typography>}
++        <TextField select fullWidth margin="normal" label={words.chooseBook} value={to.startsWith("book:") && !books.data?.some((b) => "book:" + b.id === to) ? "" : to} onChange={(e) => choose(e.target.value)}>
++          <MenuItem value="EVERYONE">{words.everyone}</MenuItem>
++          {(books.data || []).map((b) => <MenuItem key={b.id} value={"book:" + b.id}>{words.bookLabel(b.name, b.people)}</MenuItem>)}
++          {Object.entries(t.audiences).filter(([key]) => key !== "EVERYONE" && (channel === "SMS" || !t.templates[key])).map(([key, label]) => <MenuItem key={key} value={key}>{label}</MenuItem>)}
 +          {(groups.data || []).map((g) => <MenuItem key={g.id} value={"group:" + g.id}>{t.group(g.name)}</MenuItem>)}
 +        </TextField>
 +        <TextField fullWidth multiline minRows={4} margin="normal" label={t.message} value={body} onChange={(e) => setBody(e.target.value)} slotProps={{ htmlInput: { maxLength: 600 } }} />
@@ -4839,6 +4930,7 @@ index 0000000..8f247d5
 +      </Card>
 +      {preview && (
 +        <PreviewDialog
++          channel={channel}
 +          base={base}
 +          preview={preview}
 +          onClose={() => setPreview(null)}
@@ -4856,7 +4948,7 @@ index 0000000..8f247d5
 +  );
 +};
 +
-+const Messages: React.FC<{ branchId: string }> = ({ branchId }) => {
++const Broadcast: React.FC<{ channel: Channel; book: string; branchId: string; onBooks: () => void }> = ({ channel, book, branchId, onBooks }) => {
 +  const base = "/branches/" + branchId;
 +  const { data, error, refetch } = useQuery<Overview, Error>({
 +    queryKey: ["cgmi-messages", branchId],
@@ -4865,22 +4957,23 @@ index 0000000..8f247d5
 +    refetchInterval: (query) => (query.state.data?.items.some((m) => m.status === "QUEUED") ? 4000 : query.state.data?.items.slice(0, 3).some((m) => m.counts.SENT) ? 20000 : false)
 +  });
 +  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const mode = channel === "SMS" ? data : data.whatsapp, items = data.items.filter((m) => m.channel === channel);
 +  const saveContact = async (contactPhone: string) => { await cgmiPost(base + "/sms-settings", { contactPhone }); await refetch(); };
 +  return (
 +    <>
-+      {!data.live && <Alert severity="warning" sx={{ mb: 2 }}>{t.pretend}</Alert>}
-+      {data.testOnly && <Alert severity="warning" sx={{ mb: 2 }}>{t.testOnly}</Alert>}
-+      {data.contactPhone && <Compose base={base} branchId={branchId} onSent={() => void refetch()} />}
++      {!mode.live && <Alert severity="warning" sx={{ mb: 2 }}>{channel === "SMS" ? t.pretend : words.wa.pretend}</Alert>}
++      {mode.testOnly && <Alert severity="warning" sx={{ mb: 2 }}>{channel === "SMS" ? t.testOnly : words.wa.testOnly}</Alert>}
++      {data.contactPhone && <Compose channel={channel} book={book} onBooks={onBooks} base={base} branchId={branchId} onSent={() => void refetch()} />}
 +      <Box sx={{ display: "grid", gap: { md: 2 }, alignItems: "start", gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "1fr 1fr" } }}>
 +        <PhoneForm icon={PhoneRounded} title={t.contactTitle} help={t.contactHelp + (data.contactPhone ? " " + data.contactPhone : "")} button={text.save} done={text.saved} onSave={saveContact} />
 +        <PhoneForm icon={BlockRounded} title={t.stopTitle} help={t.stopHelp} button={t.stop} done={t.stopped} onSave={(phone) => cgmiPost(base + "/opt-outs", { phone })} />
 +      </Box>
 +      <Card icon={HistoryRounded} title={t.history}>
-+        {data.items.length === 0 && <Empty icon={SmsRounded}>{t.none}</Empty>}
++        {items.length === 0 && <Empty icon={SmsRounded}>{t.none}</Empty>}
 +        <Box component="ul" data-testid="cgmi-messages" sx={{ listStyle: "none", p: 0, m: 0 }}>
-+          {data.items.map((m) => (
++          {items.map((m) => (
 +            <Box component="li" key={m.id} sx={{ py: 1.5, "& + &": { borderTop: "1px solid " + color.line } }}>
-+              <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}><Typography sx={{ fontWeight: 600 }}>{t.audiences[m.audience] || t.group(m.audience)}</Typography><Chip size="small" label={t.status[m.status]} /></Box>
++              <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1 }}><Typography sx={{ fontWeight: 600 }}>{m.audience === "EVERYONE" ? words.everyone : t.audiences[m.audience] || m.audience}</Typography><Chip size="small" label={t.status[m.status]} /></Box>
 +              <Typography sx={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", my: 1, p: 1.5, borderRadius: "16px 16px 16px 4px", bgcolor: color.canvas }}>{m.body}</Typography>
 +              <Typography sx={{ fontSize: 14 }}>{Object.entries(t.counts).filter(([key]) => m.counts[key]).map(([key, label]) => m.counts[key] + " " + label).join(", ")}</Typography>
 +              <Typography sx={{ fontSize: 13, color: "text.secondary" }}>{[new Date(m.confirmedAt).toLocaleString("en-GB", { timeZone: "Africa/Lagos", dateStyle: "short", timeStyle: "short" }), m.sentBy, m.live ? naira(m.costKobo ?? m.estimatedKobo) : t.practice].join(" · ")}</Typography>
@@ -4892,7 +4985,46 @@ index 0000000..8f247d5
 +  );
 +};
 +
-+export const MessagesPage: React.FC = () => <BranchPage title={t.title}>{(branchId) => <Messages branchId={branchId} />}</BranchPage>;
++const CHOICES = [
++  { show: "sms", ...words.sms, icon: SmsRounded, tone: "#8A5300", back: "#FFF1D2" },
++  { show: "whatsapp", ...words.whatsapp, icon: WhatsApp, tone: "#0B7A3B", back: "#DFF5E8" },
++  { show: "app", ...words.app, icon: NotificationsActiveRounded, tone: "#1C5CAB", back: "#E3EEFB" },
++  { show: "phonebooks", ...words.books, icon: ContactPhoneRounded, tone: "#6B3FA0", back: "#F0E8FA" }
++];
++
++/** The choice is in the address, so the phone's back button returns to the choices. */
++export const MessagesPage: React.FC = () => {
++  const [params, setParams] = useSearchParams(), show = params.get("show") || "", book = params.get("book") || "";
++  const go = (next: Record<string, string>) => setParams(Object.fromEntries(Object.entries(next).filter(([, v]) => v)));
++  const here = CHOICES.find((c) => c.show === show), me = useMe();
++  // The server refuses too. This only says so before anyone types a message.
++  if (me.data && !me.data.can.includes("sendMessages")) return <><PageHead title={t.title} /><Alert severity="info">{words.notYours}</Alert></>;
++  return (
++    <BranchPage title={here ? here.title : t.title}>
++      {(branchId) => (
++        <>
++          {here && <Button startIcon={<ArrowBackRounded />} sx={{ mb: 1.5 }} onClick={() => go({})}>{words.back}</Button>}
++          {!here && (
++            <>
++              <Typography sx={{ mb: 2 }}>{words.choose}</Typography>
++              <Box sx={{ display: "grid", gap: 1.5, gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "1fr 1fr" } }}>
++                {CHOICES.map((c) => (
++                  <ButtonBase key={c.show} onClick={() => go({ show: c.show })} sx={{ display: "flex", justifyContent: "flex-start", gap: 2, p: 2.25, textAlign: "left", bgcolor: "#fff", borderRadius: 4, border: "1px solid " + color.line, boxShadow: "0 2px 10px rgba(7,64,42,.05)" }}>
++                    <IconBadge icon={c.icon} tone={c.tone} back={c.back} size={54} />
++                    <Box><Typography component="h2" sx={{ fontWeight: 700, fontSize: 18, lineHeight: 1.25 }}>{c.title}</Typography><Typography sx={{ color: "text.secondary", fontSize: 14, mt: 0.25 }}>{c.hint}</Typography></Box>
++                  </ButtonBase>
++                ))}
++              </Box>
++            </>
++          )}
++          {(show === "sms" || show === "whatsapp") && <Broadcast key={show + book} channel={show === "sms" ? "SMS" : "WHATSAPP"} book={book} branchId={branchId} onBooks={() => go({ show: "phonebooks" })} />}
++          {show === "app" && <AppMessages branchId={branchId} />}
++          {show === "phonebooks" && <Phonebooks branchId={branchId} open={book} onOpen={(id) => go({ show, book: id })} onSend={(id) => go({ show: "sms", book: id })} />}
++        </>
++      )}
++    </BranchPage>
++  );
++};
 diff --git a/src/cgmi/MissingConsent.tsx b/src/cgmi/MissingConsent.tsx
 new file mode 100755
 index 0000000..cd4a23f
@@ -5082,6 +5214,119 @@ index 0000000..aab7826
 +    </>
 +  );
 +};
+diff --git a/src/cgmi/Phonebooks.tsx b/src/cgmi/Phonebooks.tsx
+new file mode 100644
+index 0000000..794d800
+--- /dev/null
++++ b/src/cgmi/Phonebooks.tsx
+@@ -0,0 +1,107 @@
++import React from "react";
++import { Box, Button, ButtonBase, Checkbox, Chip, InputAdornment, MenuItem, TextField, Typography } from "@mui/material";
++import AddRounded from "@mui/icons-material/AddRounded";
++import ChevronRightRounded from "@mui/icons-material/ChevronRightRounded";
++import ContactPhoneRounded from "@mui/icons-material/ContactPhoneRounded";
++import GroupsRounded from "@mui/icons-material/GroupsRounded";
++import SearchRounded from "@mui/icons-material/SearchRounded";
++import { useQuery, useQueryClient } from "@tanstack/react-query";
++import { cgmiGet, cgmiPost } from "./cgmiApi";
++import { FormDialog, problem, Said, useSameId, useWork } from "./forms";
++import { words } from "./textMessages";
++import { Card, color, Empty, Failed, IconBadge, Waiting } from "./ui";
++
++const t = words.phonebooks, PAGE = 50;
++export interface Book { id: string; name: string; kind: string; people: number }
++interface Member { id: string; name: string; phone: string | null; sms: boolean; whatsapp: boolean; on: boolean }
++export const useBooks = (branchId: string) => useQuery<Book[], Error>({ queryKey: ["cgmi-phonebooks", branchId], queryFn: () => cgmiGet("/branches/" + branchId + "/phonebooks"), retry: false });
++
++const Create: React.FC<{ branchId: string; books: Book[]; onClose: () => void; onMade: (id: string) => void }> = ({ branchId, books, onClose, onMade }) => {
++  const queryClient = useQueryClient(), { busy, notice, setNotice, run } = useWork(), sameId = useSameId();
++  const [kind, setKind] = React.useState("DEPARTMENT"), [name, setName] = React.useState("");
++  const pick = (next: string) => {
++    setKind(next);
++    // Offers the usual name, but never replaces one that was typed.
++    if (!name || Object.values(t.kinds).includes(name)) setName(["WORKERS", "PASTORS"].includes(next) && !books.some((b) => b.name === t.kinds[next]) ? t.kinds[next] : "");
++  };
++  const save = () => {
++    if (!name.trim()) { setNotice(problem(t.needName)); return; }
++    void run(async () => {
++      const id = sameId({ kind, name });
++      await cgmiPost("/branches/" + branchId + "/phonebooks", { id, kind, name });
++      await queryClient.invalidateQueries({ queryKey: ["cgmi-phonebooks", branchId] });
++      onMade(id);
++    });
++  };
++  return (
++    <FormDialog title={t.create} onClose={onClose} busy={busy} notice={notice} action={t.create} onSave={save}>
++      <TextField select fullWidth margin="normal" label={t.kind} value={kind} onChange={(e) => pick(e.target.value)}>{Object.entries(t.kinds).map(([k, label]) => <MenuItem key={k} value={k}>{label}</MenuItem>)}</TextField>
++      <TextField fullWidth margin="normal" label={t.name} helperText={t.nameHelp} value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 60 } }} />
++    </FormDialog>
++  );
++};
++
++const Members: React.FC<{ branchId: string; bookId: string; onClose: () => void; onSend: () => void }> = ({ branchId, bookId, onClose, onSend }) => {
++  const path = "/branches/" + branchId + "/phonebooks/" + bookId, queryClient = useQueryClient(), { busy, notice, setNotice, run } = useWork();
++  const { data, error, refetch } = useQuery<{ name: string; people: Member[] }, Error>({ queryKey: ["cgmi-phonebook", bookId], queryFn: () => cgmiGet(path + "/people"), retry: false, staleTime: Infinity, gcTime: 0 });
++  // Only what was changed here is kept and sent, so two people can work on one list.
++  const [changed, setChanged] = React.useState<Record<string, boolean>>({}), [q, setQ] = React.useState(""), [shown, setShown] = React.useState(PAGE), [removing, setRemoving] = React.useState(false);
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const on = (m: Member) => changed[m.id] ?? m.on, find = q.toLowerCase().split(/\s+/).filter(Boolean);
++  const found = data.people.filter((m) => find.every((f) => (m.name + " " + (m.phone || "")).toLowerCase().includes(f))), edits = data.people.filter((m) => on(m) !== m.on), count = data.people.filter(on).length;
++  const refresh = () => queryClient.invalidateQueries({ queryKey: ["cgmi-phonebooks", branchId] });
++  const save = () => void run(async () => {
++    await cgmiPost(path + "/people", { add: edits.filter(on).map((m) => m.id), remove: edits.filter((m) => !on(m)).map((m) => m.id) });
++    await Promise.all([refetch(), refresh()]);
++    setChanged({}); setNotice({ severity: "success", message: t.saved });
++  });
++  const remove = () => void run(async () => { await cgmiPost(path + "/remove"); await refresh(); onClose(); });
++  return (
++    <Card icon={ContactPhoneRounded} title={data.name} action={<Chip label={t.chosen(count)} color="primary" variant="outlined" />}>
++      <TextField fullWidth label={t.find} value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchRounded /></InputAdornment> } }} />
++      <Typography sx={{ color: "text.secondary", fontSize: 13, my: 1 }}>{t.consentHelp}</Typography>
++      {found.length === 0 && <Empty icon={GroupsRounded}>{t.noMembers}</Empty>}
++      <Box data-testid="cgmi-book-members">
++        {found.slice(0, shown).map((m) => (
++          <Box component="label" key={m.id} sx={{ display: "flex", alignItems: "center", gap: 1, py: 0.75, cursor: "pointer", "& + &": { borderTop: "1px solid " + color.line } }}>
++            <Checkbox checked={on(m)} onChange={(e) => { setChanged({ ...changed, [m.id]: e.target.checked }); setNotice(null); }} />
++            <Box sx={{ flex: 1, minWidth: 0 }}>
++              <Typography sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>{m.name}</Typography>
++              <Typography sx={{ color: "text.secondary", fontSize: 13 }}>{[m.phone || t.noPhone, ...(m.sms ? [] : [t.noSms]), ...(m.whatsapp ? [] : [t.noWhatsapp])].join(" · ")}</Typography>
++            </Box>
++          </Box>
++        ))}
++      </Box>
++      {found.length > shown && <Button fullWidth onClick={() => setShown(shown + PAGE)}>{t.more(found.length - shown)}</Button>}
++      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 2, position: "sticky", bottom: { xs: 72, md: 8 }, bgcolor: "#fff", py: 1 }}>
++        <Button size="large" variant="contained" disabled={busy || edits.length === 0} onClick={save}>{t.save}</Button>
++        <Button size="large" variant="outlined" disabled={busy || edits.length > 0 || count === 0} onClick={onSend}>{t.send}</Button>
++      </Box>
++      <Said notice={notice} />
++      <Button color="error" disabled={busy} onClick={() => setRemoving(true)}>{t.remove}</Button>
++      {removing && <FormDialog danger title={t.remove} onClose={() => setRemoving(false)} busy={busy} notice={notice} action={t.remove} onSave={remove}><Typography>{t.removeQuestion(data.name)}</Typography></FormDialog>}
++    </Card>
++  );
++};
++
++export const Phonebooks: React.FC<{ branchId: string; open: string; onOpen: (id: string) => void; onSend: (id: string) => void }> = ({ branchId, open, onOpen, onSend }) => {
++  const { data, error, refetch } = useBooks(branchId), [creating, setCreating] = React.useState(false);
++  if (open) return <Members key={open} branchId={branchId} bookId={open} onClose={() => onOpen("")} onSend={() => onSend(open)} />;
++  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
++  const row = { display: "flex", width: 1, alignItems: "center", justifyContent: "flex-start", gap: 1.5, py: 1.5, textAlign: "left", "& + &": { borderTop: "1px solid " + color.line } };
++  return (
++    <Card icon={ContactPhoneRounded} title={words.books.title} action={<Button variant="contained" startIcon={<AddRounded />} onClick={() => setCreating(true)}>{t.add}</Button>}>
++      <Typography sx={{ color: "text.secondary", fontSize: 14, mb: 1 }}>{t.help}</Typography>
++      <ButtonBase sx={row} onClick={() => onSend("")}><IconBadge icon={GroupsRounded} /><Box sx={{ flex: 1 }}><Typography sx={{ fontWeight: 700 }}>{t.all}</Typography><Typography sx={{ color: "text.secondary", fontSize: 13 }}>{t.allHelp}</Typography></Box><ChevronRightRounded /></ButtonBase>
++      {data.map((b) => (
++        <ButtonBase key={b.id} sx={row} onClick={() => onOpen(b.id)}>
++          <IconBadge icon={ContactPhoneRounded} />
++          <Box sx={{ flex: 1, minWidth: 0 }}><Typography sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{b.name}</Typography><Typography sx={{ color: "text.secondary", fontSize: 13 }}>{[t.people(b.people), ...(t.kinds[b.kind] === b.name ? [] : [t.kinds[b.kind]])].join(" · ")}</Typography></Box>
++          <ChevronRightRounded />
++        </ButtonBase>
++      ))}
++      {data.length === 0 && <Empty icon={ContactPhoneRounded}>{t.none}</Empty>}
++      {creating && <Create branchId={branchId} books={data} onClose={() => setCreating(false)} onMade={(id) => { setCreating(false); onOpen(id); }} />}
++    </Card>
++  );
++};
 diff --git a/src/cgmi/Publish.tsx b/src/cgmi/Publish.tsx
 new file mode 100755
 index 0000000..fb908d3
@@ -5162,6 +5407,47 @@ index 0000000..fb908d3
 +      <Button size="small" color="error" disabled={busy} aria-label={life.remove + ": " + name} onClick={() => { if (window.confirm(life.removeQuestion)) void run(async () => { await cgmiPost(path + "/remove"); onGone(); }); }}>{life.remove}</Button>
 +      {notice && <Typography color="error" variant="body2">{notice.message}</Typography>}
 +    </Box>
++  );
++};
+diff --git a/src/cgmi/PushInvite.tsx b/src/cgmi/PushInvite.tsx
+new file mode 100644
+index 0000000..6aace77
+--- /dev/null
++++ b/src/cgmi/PushInvite.tsx
+@@ -0,0 +1,35 @@
++import React from "react";
++import { Alert, Box, Button, Typography } from "@mui/material";
++import NotificationsActiveRounded from "@mui/icons-material/NotificationsActiveRounded";
++import { useQuery } from "@tanstack/react-query";
++import { cgmiGet } from "./cgmiApi";
++import { problem, Said, useWork } from "./forms";
++import { pushState, turnOn } from "./push";
++import { words } from "./textMessages";
++import { Card } from "./ui";
++
++const t = words.invite, LATER = "cgmi-push-later", WAIT_DAYS = 7;
++const waiting = () => { try { return Date.now() - Number(localStorage.getItem(LATER) || 0) < WAIT_DAYS * 86400000; } catch { return false; } };
++
++/** Offered on Home until it is on. Browsers allow asking only after a tap, and nobody finds a switch in the settings. */
++export const PushInvite: React.FC = () => {
++  const [hidden, setHidden] = React.useState(waiting), [done, setDone] = React.useState(false), { busy, notice, setNotice, run } = useWork();
++  const { data: key } = useQuery<string | null>({
++    queryKey: ["cgmi-push-invite"],
++    enabled: !hidden,
++    retry: false,
++    staleTime: Infinity,
++    queryFn: async () => { const { push } = await cgmiGet<{ push: { live: boolean; publicKey: string | null } }>("/notice-settings"); return push.live && push.publicKey && (await pushState(push.publicKey)) === "off" ? push.publicKey : null; }
++  });
++  if (done) return <Alert severity="success" sx={{ mb: 2 }}>{t.done}</Alert>;
++  if (hidden || !key) return null;
++  const accept = () => void run(async () => { try { if (await turnOn(key)) setDone(true); else setNotice(problem(t.failed)); } catch { setNotice(problem(t.failed)); } });
++  const later = () => { try { localStorage.setItem(LATER, String(Date.now())); } catch { /* asked again next time */ } setHidden(true); };
++  return (
++    <Card icon={NotificationsActiveRounded} title={t.title}>
++      <Typography>{t.body}</Typography>
++      <Box sx={{ display: "flex", gap: 1, mt: 2 }}><Button size="large" variant="contained" disabled={busy} onClick={accept}>{t.yes}</Button><Button size="large" disabled={busy} onClick={later}>{t.later}</Button></Box>
++      <Said notice={notice} />
++    </Card>
 +  );
 +};
 diff --git a/src/cgmi/RecordMoney.tsx b/src/cgmi/RecordMoney.tsx
@@ -6092,7 +6378,7 @@ index 0000000..1382213
 +};
 diff --git a/src/cgmi/text.ts b/src/cgmi/text.ts
 new file mode 100755
-index 0000000..a7a2bac
+index 0000000..bbd9f67
 --- /dev/null
 +++ b/src/cgmi/text.ts
 @@ -0,0 +1,235 @@
@@ -6226,7 +6512,7 @@ index 0000000..a7a2bac
 +    pretend: "Practice mode: no real SMS is sent.",
 +    testOnly: "Test mode: only the agreed test numbers can receive SMS.",
 +    contactTitle: "Number to call to stop messages",
-+    contactHelp: "People cannot reply to these SMS. Every message ends with this number, so they can call and ask to stop.",
++    contactHelp: "People cannot reply to these messages. Every message ends with this number, so they can call and ask to stop.",
 +    contact: "Phone number",
 +    birthdays: (names: string) => "Birthdays today: " + names,
 +    welcome: (names: string) => "First-timers not yet welcomed: " + names,
@@ -6302,7 +6588,7 @@ index 0000000..a7a2bac
 +    signOut: "Sign out",
 +    roles: { HQ_ADMIN: "HQ admin", REGIONAL_OVERSEER: "Regional overseer", BRANCH_PASTOR: "Church pastor", BRANCH_ADMIN: "Church admin", FINANCE_OFFICER: "Finance officer", FOLLOW_UP_WORKER: "Follow-up worker", MEMBER: "Member" },
 +    greeting: (hour: number) => (hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening"),
-+    hints: { headcount: "Record each service", firstTimers: "Welcome and follow up", report: "How this week went", branches: "Every branch, side by side", messages: "Send SMS to members", members: "Import and permissions" },
++    hints: { headcount: "Record each service", firstTimers: "Welcome and follow up", report: "How this week went", branches: "Every branch, side by side", messages: "SMS, WhatsApp and notifications", members: "Import and permissions" },
 +    what: "What would you like to do?",
 +    structure: "Our branches",
 +    lastSunday: "Last Sunday",
@@ -6543,6 +6829,90 @@ index 0000000..984c972
 +    need: "Fill in both names and a correct email address."
 +  }
 +};
+diff --git a/src/cgmi/textMessages.ts b/src/cgmi/textMessages.ts
+new file mode 100644
+index 0000000..05bfaac
+--- /dev/null
++++ b/src/cgmi/textMessages.ts
+@@ -0,0 +1,78 @@
++/** Words for the Messages pages. The older SMS words are in text.ts. */
++export const words = {
++  choose: "How do you want to reach people?",
++  back: "All messages",
++  notYours: "Only the pastor, the church admin and headquarters can send messages.",
++  sms: { title: "Bulk SMS", hint: "A text message to any phone. No internet needed." },
++  whatsapp: { title: "WhatsApp Broadcast", hint: "To the WhatsApp of everyone on a phonebook." },
++  app: { title: "In-App Notifications", hint: "Pops up on phones that use this app." },
++  books: { title: "Phonebooks", hint: "Members, departments, workers and pastors." },
++  chooseBook: "Send to",
++  bookLabel: (name: string, n: number) => name + " (" + n + ")",
++  everyone: "All church members",
++  makeBook: "Phonebooks",
++  wa: {
++    compose: "Send a WhatsApp broadcast",
++    pretend: "Practice mode: no real WhatsApp message is sent.",
++    testOnly: "Test mode: only the agreed test numbers can receive WhatsApp messages.",
++    how: "Each person gets their own message from the church's WhatsApp number, not a group chat. WhatsApp puts it all in one paragraph.",
++    receive: (n: number) => (n === 1 ? "person will receive it" : "people will receive it"),
++    price: "WhatsApp charges for each person.",
++    noConsent: "have not agreed to WhatsApp"
++  },
++  phonebooks: {
++    help: "A phonebook is a list of members to send messages to. Names and numbers come from the member list, so they are always up to date.",
++    all: "All church members",
++    allHelp: "Always complete. Nothing to set up.",
++    create: "New phonebook",
++    add: "New",
++    kinds: { DEPARTMENT: "Department", WORKERS: "Church workers", PASTORS: "Pastors", OTHER: "Other" } as Record<string, string>,
++    kind: "What is it for?",
++    name: "Name",
++    nameHelp: "For example Choir, Ushers or Youth.",
++    needName: "Give the phonebook a name.",
++    people: (n: number) => (n === 1 ? "1 person" : n + " people"),
++    none: "No phonebooks yet. Make one for each department.",
++    find: "Find a member",
++    chosen: (n: number) => n + " chosen",
++    save: "Save",
++    saved: "Phonebook saved.",
++    noMembers: "No members match.",
++    noPhone: "No phone number",
++    noSms: "No SMS consent",
++    noWhatsapp: "No WhatsApp consent",
++    consentHelp: "People without consent can be on the list, but are left out when you send.",
++    more: (n: number) => "Show more (" + n + " left)",
++    remove: "Remove phonebook",
++    removeQuestion: (name: string) => "Remove the phonebook " + name + "? The members themselves are not removed.",
++    send: "Send to them"
++  },
++  notify: {
++    compose: "Send a notification",
++    to: "Who should get it?",
++    tos: { EVERYONE: "Everyone in this branch who uses the app", WORKERS: "Church workers", PASTORS: "Pastors" } as Record<string, string>,
++    title: "Heading",
++    body: "Message",
++    need: "Write a heading and a message.",
++    check: "Check before sending",
++    see: "will see it in the app",
++    pop: "will get a pop-up on their phone",
++    free: "Free. The pop-up arrives even when the app is closed, as long as the phone is on and has data.",
++    noPop: "Nobody else here has turned on pop-ups yet. They will see it when they open the app.",
++    nobody: "Nobody else in this group uses the app yet.",
++    send: "Send now",
++    sent: "Sent.",
++    pretend: "Practice mode: it shows inside the app, but no pop-up is sent.",
++    history: "Sent before",
++    none: "Nothing sent yet.",
++    counts: (people: number, popups: number, read: number) => [people + " in the app", popups + " pop-ups", read + " have seen it"].join(" · ")
++  },
++  invite: {
++    title: "Get church news on this phone",
++    body: "Turn on notifications and messages from your church will pop up here, even when the app is closed.",
++    yes: "Turn on",
++    later: "Not now",
++    done: "Notifications are on.",
++    failed: "This phone did not allow it. You can allow notifications for this app in the phone's settings."
++  }
++};
 diff --git a/src/cgmi/textMoney.ts b/src/cgmi/textMoney.ts
 new file mode 100755
 index 0000000..d032455
@@ -6664,7 +7034,7 @@ index 0000000..d032455
 +};
 diff --git a/src/cgmi/ui.tsx b/src/cgmi/ui.tsx
 new file mode 100755
-index 0000000..2b676d4
+index 0000000..c102687
 --- /dev/null
 +++ b/src/cgmi/ui.tsx
 @@ -0,0 +1,134 @@
@@ -6725,7 +7095,7 @@ index 0000000..2b676d4
 +export const Tile: React.FC<{ label: string; value: React.ReactNode; note?: React.ReactNode; icon: Icon; tone?: string; back?: string }> = ({ label, value, note, icon, tone, back }) => (
 +  <Paper elevation={0} sx={{ p: 2, borderRadius: 4, border: "1px solid " + color.line, boxShadow: "0 2px 10px rgba(7,64,42,.05)", minWidth: 0 }}>
 +    <IconBadge icon={icon} tone={tone} back={back} size={38} />
-+    <Typography component="p" sx={{ fontSize: { xs: 25, sm: 30 }, fontWeight: 700, lineHeight: 1.15, mt: 1.25, overflowWrap: "anywhere" }}>{value}</Typography>
++    <Typography component="p" sx={{ fontSize: { xs: String(value).length > 5 ? 20 : 25, sm: 30 }, fontWeight: 700, lineHeight: 1.15, mt: 1.25, overflowWrap: "anywhere" }}>{value}</Typography>
 +    <Typography sx={{ color: "text.secondary", fontSize: 14 }}>{label}</Typography>
 +    {note && <Box sx={{ mt: 0.75, fontSize: 13 }}>{note}</Box>}
 +  </Paper>

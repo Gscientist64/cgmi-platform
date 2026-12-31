@@ -6,6 +6,7 @@ import pg from "pg";
 import { createApp } from "../src/app.ts";
 import { required } from "../src/config.ts";
 import { ConsoleProvider, type SmsSetup } from "../src/messages/provider.ts";
+import { ConsoleWhatsApp } from "../src/messages/whatsapp.ts";
 import { migrate } from "../src/migrate.ts";
 import { ConsoleEmail, ConsolePush, type NoticeSetup } from "../src/notices/provider.ts";
 
@@ -16,7 +17,7 @@ export const token = (id: string, claims: object = {}, exp: string | number = "1
 
 /** Noon in Lagos today, so tests pass at any hour. */
 export const noon = () => new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos" }).format(new Date()) + "T12:00:00+01:00");
-export const testSms = (o: Partial<SmsSetup> = {}): SmsSetup => ({ provider: new ConsoleProvider(), from: "CGMI", priceKobo: 649, dailyLimitKobo: 1_000_000, testNumbers: null, now: noon, ...o });
+export const testSms = (o: Partial<SmsSetup> = {}): SmsSetup => ({ provider: new ConsoleProvider(), from: "CGMI", priceKobo: 649, dailyLimitKobo: 1_000_000, testNumbers: null, now: noon, whatsapp: { provider: new ConsoleWhatsApp(), priceKobo: 8400, dailyLimitKobo: 5_000_000, testNumbers: null }, ...o });
 
 export async function setup(churchAppsUrl = "http://127.0.0.1:9", sms = testSms(), backupFile?: string, notices: NoticeSetup = { email: new ConsoleEmail(), push: new ConsolePush(), emailsPerDay: 300 }) {
   const ownerUrl = required("MIGRATION_DATABASE_URL"), name = "cgmi_test_" + randomBytes(5).toString("hex");
