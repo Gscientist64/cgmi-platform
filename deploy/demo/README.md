@@ -27,8 +27,8 @@ Sign-ins are in `run\SIGN-INS.txt`. The first time, tap **CGMI Benin Central (de
 - These services promise nothing for free links, and can see what passes through. **Present from the laptop itself.** Treat phones as an extra.
 - Ten wrong passwords lock that sign-in for 15 minutes, for everyone using the link.
 - SMS, WhatsApp broadcasts and email are in practice mode. Nothing is sent.
-- **Pop-up notifications can be real.** They are on when `run\.env` has `MESSAGING_LIVE=true`, `MESSAGING_CHANNELS=push` and the two `VAPID` keys. They work in Chrome on a phone, not inside the Android test app.
-- Pop-ups belong to one web address. After a new link, turn them on again on the phone.
+- **Pop-up notifications can be real.** They are on when `run\.env` has `MESSAGING_LIVE=true`, `MESSAGING_CHANNELS=push` and the two `VAPID` keys. They work in Chrome on a phone, and in the Android test app from version 5 when `FIREBASE_KEY` is set too.
+- In Chrome, pop-ups belong to one web address. After a new link, turn them on again. The Android app keeps them.
 - **WhatsApp buttons open WhatsApp with an invented number. Do not send anything.**
 - Do `.\demo reset` the day before a presentation, so that the dates are fresh.
 
@@ -49,9 +49,11 @@ To build it again, in Git Bash in this folder, raising the number at the end eac
 
 ```bash
 export MSYS_NO_PATHCONV=1
-docker build -t cgmi-android-build - < android/Dockerfile
-docker run --rm --network none -v "$(cygpath -m android):/app:ro" -v "$(cygpath -m run):/out" cgmi-android-build sh /app/build.sh 4
+docker build -t cgmi-android-build android
+docker run --rm --network none -v "$(cygpath -m android):/app:ro" -v "$(cygpath -m run):/out" cgmi-android-build sh /app/build.sh 5
 ```
+
+`run\google-services.json` tells the app which Firebase project to use, and `run\firebase-key.json` is the server's secret key. Both come from the Firebase website and stay out of git.
 
 `run\android-key.jks` signs the app. If it is lost, uninstall the old app before installing a new one.
 

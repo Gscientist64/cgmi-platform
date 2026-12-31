@@ -159,3 +159,11 @@ Church admin account and team page, expenses, news and events, sermons, prayer r
 - **Known gaps:** the Android test app cannot show pop-ups. A pop-up belongs to the web address where it was turned on, so each new demo link needs it turned on again. App notifications reach people with a role at the branch, not every name on the member list. WhatsApp has no delivery reports yet.
 - **Needed from the owner:** a verified Meta business account, a dedicated WhatsApp number and approved wording; a BulkSMSNigeria account.
 - **Next:** how branches operate.
+
+## Pop-ups in the Android app (31/12/2026)
+
+- **Built:** the server sends pop-ups through the owner's Firebase project to phones with the Android app, next to browsers. In the app, **Turn on** on Home asks Android's permission and registers the phone. A new demo link does not need it turned on again.
+- 223 tests pass, including another branch's phone, another person's phone, and Firebase being down.
+- Google accepted our key and the form of our message, in check-only mode. The app's code compiles. The pages were checked in a phone-sized browser that imitates the app's answers.
+- **Not checked:** the app itself on a phone, and a real pop-up through Firebase. Version 5 of the APK is built only when the owner agrees.
+- "Phonebook saved" now appears where it can be seen.

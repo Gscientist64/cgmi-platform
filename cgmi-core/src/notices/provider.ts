@@ -13,7 +13,7 @@ export class ConsoleEmail implements EmailProvider { name = "console"; live = fa
 export class ConsolePush implements PushProvider { name = "console"; live = false; publicKey = null; async send() { console.log("Pretend pop-up, nothing sent"); } }
 
 const NEVER_LEFT = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ENETUNREACH", "EHOSTUNREACH", "UND_ERR_CONNECT_TIMEOUT"]);
-async function post(url: string, headers: Record<string, string>, body: string | Uint8Array<ArrayBuffer>): Promise<Response> {
+export async function post(url: string, headers: Record<string, string>, body: string | Uint8Array<ArrayBuffer>): Promise<Response> {
   let r: Response;
   try { r = await fetch(url, { method: "POST", redirect: "error", signal: AbortSignal.timeout(20_000), headers, body }); } catch (e) {
     if (NEVER_LEFT.has((e as { cause?: { code?: string } }).cause?.code ?? "")) throw new Unreachable("Cannot be reached.");
@@ -50,4 +50,4 @@ export class WebPush implements PushProvider {
     if (!r.ok) throw new Error("No clear answer");
   }
 }
-export interface NoticeSetup { email: EmailProvider; push: PushProvider; /** Emails a day for the whole church. */ emailsPerDay: number }
+export interface NoticeSetup { email: EmailProvider; push: PushProvider; /** Pop-ups in the Android app. Absent when Firebase is not set up. */ android?: PushProvider; /** Emails a day for the whole church. */ emailsPerDay: number }

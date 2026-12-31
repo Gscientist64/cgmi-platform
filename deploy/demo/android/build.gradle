@@ -1,0 +1,20 @@
+plugins { id "com.android.application" version "9.5.3" }
+
+android {
+    namespace = "org.cgmi.demo"
+    compileSdk = 36
+    defaultConfig {
+        applicationId = "org.cgmi.demo"
+        minSdk = 26
+        targetSdk = 34 // 35 draws under the phone's own bars, which these screens are not made for
+        versionCode = Integer.parseInt(project.findProperty("number") ?: "1")
+        versionName = "demo " + versionCode
+    }
+    sourceSets { main { manifest.srcFile "AndroidManifest.xml"; java.srcDirs = ["src"]; res.srcDirs = ["res"] } }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    signingConfigs { demo { storeFile = file(project.findProperty("key") ?: "none.jks"); storePassword = "cgmi-demo"; keyAlias = "demo"; keyPassword = "cgmi-demo" } }
+    // Shrinking leaves out the parts of Google's libraries that are not used, for people who pay for data.
+    buildTypes { release { signingConfig = signingConfigs.demo; minifyEnabled = true; shrinkResources = true; proguardFiles getDefaultProguardFile("proguard-android-optimize.txt") } }
+}
+
+dependencies { implementation "com.google.firebase:firebase-messaging:26.0.3" } // Apache-2.0. No Analytics.

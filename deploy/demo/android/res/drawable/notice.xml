@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A plain bell. Android shows only its outline, in white, at the top of the screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M12,3 C8.7,3 6,5.7 6,9 L6,14 L4,17 L4,18 L20,18 L20,17 L18,14 L18,9 C18,5.7 15.3,3 12,3 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10,19.5 L14,19.5 C14,20.6 13.1,21.5 12,21.5 C10.9,21.5 10,20.6 10,19.5 Z" />
+</vector>

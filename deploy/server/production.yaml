@@ -71,6 +71,7 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      FIREBASE_KEY: ${FIREBASE_KEY:-}
     volumes: ["keys:/keys:ro", "./status:/status:ro"]
     networks: [front, data]
     depends_on:

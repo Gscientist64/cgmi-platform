@@ -4,6 +4,7 @@ import { z } from "zod";
 import { CAN, HttpError, requireOpenUnit } from "../access.ts";
 import { transaction } from "../db.ts";
 import { EMAIL_WORDING, PUSH_WORDING } from "../members/wording.ts";
+import { PHONE_TOKEN } from "./firebase.ts";
 import { audience } from "./notify.ts";
 import type { NoticeSetup } from "./provider.ts";
 import { knownPushService } from "./push.ts";
@@ -11,6 +12,7 @@ import { knownPushService } from "./push.ts";
 const DEVICES_EACH = 5;
 const key = (bytes: number) => z.string().regex(/^[\w-]+$/).refine((v) => Buffer.from(v, "base64url").length === bytes);
 const device = z.strictObject({ endpoint: z.string().max(1000).refine(knownPushService), p256dh: key(65), auth: key(16) });
+const phone = z.strictObject({ phoneToken: z.string().regex(PHONE_TOKEN) });
 
 export function noticeRoutes(pool: pg.Pool, setup: NoticeSetup): Router {
   const router = express.Router();
@@ -35,7 +37,7 @@ export function noticeRoutes(pool: pg.Pool, setup: NoticeSetup): Router {
   router.get("/notice-settings", async (req, res) => {
     const email = (await pool.query("SELECT wanted, email FROM email_settings WHERE user_id = $1", [req.user.id])).rows[0];
     const devices = Number((await pool.query("SELECT count(*) AS n FROM push_devices WHERE user_id = $1 AND removed_at IS NULL", [req.user.id])).rows[0].n);
-    res.json({ email: { wanted: !!email?.wanted, address: email?.email ?? req.churchApps.email, live: setup.email.live, wording: EMAIL_WORDING }, push: { devices, live: setup.push.live, publicKey: setup.push.publicKey, wording: PUSH_WORDING } });
+    res.json({ email: { wanted: !!email?.wanted, address: email?.email ?? req.churchApps.email, live: setup.email.live, wording: EMAIL_WORDING }, push: { devices, live: setup.push.live, android: !!setup.android?.live, publicKey: setup.push.publicKey, wording: PUSH_WORDING } });
   });
   router.post("/notice-settings/email", async (req, res) => {
     const { wanted } = z.strictObject({ wanted: z.boolean() }).parse(req.body), address = z.email().max(254).safeParse(req.churchApps.email);
@@ -44,12 +46,13 @@ export function noticeRoutes(pool: pg.Pool, setup: NoticeSetup): Router {
     res.json({ wanted });
   });
   router.post("/notice-settings/devices", async (req, res) => {
-    const d = device.parse(req.body);
+    const b = z.union([device, phone]).parse(req.body), d = "phoneToken" in b ? { endpoint: b.phoneToken, p256dh: null, auth: null, kind: "ANDROID" } : { ...b, kind: "WEB" };
+    if (d.kind === "ANDROID" && !setup.android) throw new HttpError(409, "Pop-ups in the Android app are not set up on this server.");
     await transaction(pool, async (db) => {
       await db.query("SELECT pg_advisory_xact_lock(hashtextextended('push-' || $1, 5))", [req.user.id]);
       // A shared phone belongs to whoever turned it on last. The five newest stay.
       await db.query("UPDATE push_devices SET endpoint = NULL, p256dh = NULL, auth = NULL, removed_at = now() WHERE endpoint = $1 OR id IN (SELECT id FROM push_devices WHERE user_id = $2 AND removed_at IS NULL AND endpoint <> $1 ORDER BY added_at DESC OFFSET $3)", [d.endpoint, req.user.id, DEVICES_EACH - 1]);
-      await db.query("INSERT INTO push_devices (user_id, endpoint, p256dh, auth, consent_wording) VALUES ($1,$2,$3,$4,$5)", [req.user.id, d.endpoint, d.p256dh, d.auth, PUSH_WORDING]);
+      await db.query("INSERT INTO push_devices (user_id, endpoint, p256dh, auth, consent_wording, kind) VALUES ($1,$2,$3,$4,$5,$6)", [req.user.id, d.endpoint, d.p256dh, d.auth, PUSH_WORDING, d.kind]);
     });
     res.status(201).json({ ok: true });
   });

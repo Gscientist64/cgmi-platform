@@ -5139,7 +5139,7 @@ index 0000000..214a46a
 +);
 diff --git a/src/cgmi/NoticesPage.tsx b/src/cgmi/NoticesPage.tsx
 new file mode 100755
-index 0000000..aab7826
+index 0000000..4712499
 --- /dev/null
 +++ b/src/cgmi/NoticesPage.tsx
 @@ -0,0 +1,71 @@
@@ -5153,25 +5153,25 @@ index 0000000..aab7826
 +import { cgmiGet, cgmiPost } from "./cgmiApi";
 +import { fromIso } from "./dates";
 +import { problem, Said, useWork } from "./forms";
-+import { pushState, turnOff, turnOn } from "./push";
++import { type PushSettings, pushState, turnOff, turnOn } from "./push";
 +import { life } from "./textLife";
 +import { Card, color, Empty, Failed, Waiting } from "./ui";
 +
 +const t = life.notices;
 +interface Item { id: string; title: string; body: string; link: string; createdAt: string; unitName: string; read: boolean }
-+interface Settings { email: { wanted: boolean; address: string; live: boolean; wording: string }; push: { devices: number; live: boolean; publicKey: string | null; wording: string } }
++interface Settings { email: { wanted: boolean; address: string; live: boolean; wording: string }; push: PushSettings & { devices: number; wording: string } }
 +const plain = (wording: string) => wording.replace(/^DRAFT-\d+: /, "");
 +
 +const SettingsCard: React.FC = () => {
 +  const queryClient = useQueryClient(), { data, error, refetch } = useQuery<Settings, Error>({ queryKey: ["cgmi-notice-settings"], queryFn: () => cgmiGet("/notice-settings"), retry: false });
-+  const { busy, notice, setNotice, run } = useWork(), key = data?.push.publicKey ?? null, known = !!data;
++  const { busy, notice, setNotice, run } = useWork(), key = data?.push.publicKey ?? null, settings = data?.push;
 +  const [push, setPush] = React.useState("");
-+  React.useEffect(() => { if (known) void pushState(key).then(setPush); }, [known, key]);
++  React.useEffect(() => { if (settings) void pushState(settings).then(setPush); }, [settings]);
 +  if (!data) return error ? <Failed error={error} retry={() => void refetch()} /> : <Waiting />;
 +  const email = (wanted: boolean) => void run(async () => { await cgmiPost("/notice-settings/email", { wanted }); await queryClient.invalidateQueries({ queryKey: ["cgmi-notice-settings"] }); });
 +  const popups = (on: boolean) => void run(async () => {
 +    try { if (on) { if (!key || !(await turnOn(key))) setNotice(problem(t.pushFailed)); } else await turnOff(); } catch { setNotice(problem(t.pushFailed)); }
-+    setPush(await pushState(key));
++    setPush(await pushState(data.push));
 +  });
 +  const line = { alignItems: "flex-start", mr: 0, "& .MuiSwitch-root": { mt: -0.5 } }, small = { color: "text.secondary", fontSize: 14 };
 +  return (
@@ -5216,7 +5216,7 @@ index 0000000..aab7826
 +};
 diff --git a/src/cgmi/Phonebooks.tsx b/src/cgmi/Phonebooks.tsx
 new file mode 100644
-index 0000000..794d800
+index 0000000..b7a5ff6
 --- /dev/null
 +++ b/src/cgmi/Phonebooks.tsx
 @@ -0,0 +1,107 @@
@@ -5298,8 +5298,8 @@ index 0000000..794d800
 +      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 2, position: "sticky", bottom: { xs: 72, md: 8 }, bgcolor: "#fff", py: 1 }}>
 +        <Button size="large" variant="contained" disabled={busy || edits.length === 0} onClick={save}>{t.save}</Button>
 +        <Button size="large" variant="outlined" disabled={busy || edits.length > 0 || count === 0} onClick={onSend}>{t.send}</Button>
++        <Box sx={{ flexBasis: "100%", "& > *": { mt: "0 !important" } }}><Said notice={notice} /></Box>
 +      </Box>
-+      <Said notice={notice} />
 +      <Button color="error" disabled={busy} onClick={() => setRemoving(true)}>{t.remove}</Button>
 +      {removing && <FormDialog danger title={t.remove} onClose={() => setRemoving(false)} busy={busy} notice={notice} action={t.remove} onSave={remove}><Typography>{t.removeQuestion(data.name)}</Typography></FormDialog>}
 +    </Card>
@@ -5411,7 +5411,7 @@ index 0000000..fb908d3
 +};
 diff --git a/src/cgmi/PushInvite.tsx b/src/cgmi/PushInvite.tsx
 new file mode 100644
-index 0000000..6aace77
+index 0000000..22e479b
 --- /dev/null
 +++ b/src/cgmi/PushInvite.tsx
 @@ -0,0 +1,35 @@
@@ -5421,7 +5421,7 @@ index 0000000..6aace77
 +import { useQuery } from "@tanstack/react-query";
 +import { cgmiGet } from "./cgmiApi";
 +import { problem, Said, useWork } from "./forms";
-+import { pushState, turnOn } from "./push";
++import { type PushSettings, pushState, turnOn } from "./push";
 +import { words } from "./textMessages";
 +import { Card } from "./ui";
 +
@@ -5436,7 +5436,7 @@ index 0000000..6aace77
 +    enabled: !hidden,
 +    retry: false,
 +    staleTime: Infinity,
-+    queryFn: async () => { const { push } = await cgmiGet<{ push: { live: boolean; publicKey: string | null } }>("/notice-settings"); return push.live && push.publicKey && (await pushState(push.publicKey)) === "off" ? push.publicKey : null; }
++    queryFn: async () => { const { push } = await cgmiGet<{ push: PushSettings }>("/notice-settings"); return push.live && push.publicKey && (await pushState(push)) === "off" ? push.publicKey : null; }
 +  });
 +  if (done) return <Alert severity="success" sx={{ mb: 2 }}>{t.done}</Alert>;
 +  if (hidden || !key) return null;
@@ -6344,24 +6344,41 @@ index 0000000..ba6b006
 +};
 diff --git a/src/cgmi/push.ts b/src/cgmi/push.ts
 new file mode 100755
-index 0000000..1382213
+index 0000000..a0a8c9d
 --- /dev/null
 +++ b/src/cgmi/push.ts
-@@ -0,0 +1,28 @@
+@@ -0,0 +1,46 @@
++import { UserHelper } from "@churchapps/apphelper";
 +import { getPushStatus, type PushStatus } from "../helpers/AdminPushHelper";
 +import { cgmiPost } from "./cgmiApi";
 +
 +const bytes = (key: string) => Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(key.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
 +const worker = () => navigator.serviceWorker.getRegistration(import.meta.env.BASE_URL);
 +
++export interface PushSettings { live: boolean; publicKey: string | null; android?: boolean }
++/** Version 5 of the Android app shows pop-ups itself, through Firebase. It answers these questions in place of a dialog. */
++const inApp = () => Number(/^CGMI-Demo-App\/(\d+)/.exec(navigator.userAgent)?.[1] || 0) >= 5;
++const askApp = async (question: string) => {
++  await new Promise((r) => setTimeout(r, 50)); // the page stands still while the app answers, so let it draw first
++  return window.prompt("cgmi-app:notices-" + question, UserHelper.user?.id || "") || "";
++};
++
 +/** Pop-ups from cgmi-core. ChurchApps has its own, with another key; one browser can hold only one, and ours is the one in use. */
-+export const pushState = async (publicKey: string | null): Promise<PushStatus> => {
++export const pushState = async ({ publicKey, android }: PushSettings): Promise<PushStatus> => {
++  if (inApp()) return android ? ((await askApp("state")) as PushStatus) || "unsupported" : "unsupported";
 +  const state = await getPushStatus();
 +  if (state !== "on") return state;
 +  const now = await (await worker())?.pushManager.getSubscription(), key = now?.options.applicationServerKey;
 +  return publicKey && key && btoa(String.fromCharCode(...new Uint8Array(key))) === btoa(String.fromCharCode(...bytes(publicKey))) ? "on" : "off";
 +};
 +export const turnOn = async (publicKey: string): Promise<boolean> => {
++  if (inApp()) {
++    const phoneToken = await askApp("on");
++    if (!phoneToken) return false;
++    // Without our server knowing the phone, nothing would arrive, so the app must not say that it is on.
++    try { await cgmiPost("/notice-settings/devices", { phoneToken }); } catch (e) { await askApp("off"); throw e; }
++    return true;
++  }
 +  if ((await Notification.requestPermission()) !== "granted") return false;
 +  const registration = await worker();
 +  if (!registration) return false;
@@ -6371,6 +6388,7 @@ index 0000000..1382213
 +  return true;
 +};
 +export const turnOff = async () => {
++  if (inApp()) { const endpoint = await askApp("off"); if (endpoint) await cgmiPost("/notice-settings/devices/remove", { endpoint }); return; }
 +  const now = await (await worker())?.pushManager.getSubscription();
 +  if (!now) return;
 +  await cgmiPost("/notice-settings/devices/remove", { endpoint: now.endpoint });
@@ -6619,7 +6637,7 @@ index 0000000..bbd9f67
 +};
 diff --git a/src/cgmi/textLife.ts b/src/cgmi/textLife.ts
 new file mode 100755
-index 0000000..984c972
+index 0000000..3e0189e
 --- /dev/null
 +++ b/src/cgmi/textLife.ts
 @@ -0,0 +1,206 @@
@@ -6799,7 +6817,7 @@ index 0000000..984c972
 +    emailTo: (address: string) => "To " + address,
 +    push: "As pop-ups on this phone or computer",
 +    pretend: "Practice mode: nothing real is sent yet.",
-+    pushStates: { unsupported: "This app or browser cannot show pop-ups. On Android, open the site in Chrome.", install: "On an iPhone, first add this site to your Home Screen, then open it from there.", blocked: "Pop-ups are blocked for this site. Allow them in your browser's settings." } as Record<string, string>,
++    pushStates: { unsupported: "This app or browser cannot show pop-ups. On Android, open the site in Chrome.", install: "On an iPhone, first add this site to your Home Screen, then open it from there.", blocked: "Pop-ups are blocked. Allow notifications for this app or site in your phone's or browser's settings." } as Record<string, string>,
 +    pushFailed: "Pop-ups could not be turned on. Try again.",
 +    unread: (n: number) => (n === 0 ? "Notices" : `Notices, ${n} new`)
 +  },

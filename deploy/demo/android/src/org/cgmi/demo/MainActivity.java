@@ -2,6 +2,7 @@ package org.cgmi.demo;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -10,6 +11,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.InputType;
@@ -19,6 +21,7 @@ import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
 import android.webkit.GeolocationPermissions;
+import android.webkit.JsPromptResult;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -35,6 +38,7 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import com.google.firebase.messaging.FirebaseMessaging;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -47,6 +51,9 @@ import java.util.regex.Pattern;
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 1;
     private static final int LOCATION = 2;
+    private static final int NOTICES = 3;
+    /** The only pages a notice may open. Other apps can start this screen too, so what they pass is checked. */
+    private static final Pattern PAGE = Pattern.compile("cgmi(/[a-z-]+)?");
     private static final Pattern ADDRESS = Pattern.compile("(https?://)?([A-Za-z0-9.-]+)(:[0-9]{1,5})?");
     private static final Pattern LEFT = Pattern.compile("\"message\":\"([^\"]*)\"");
     private static final Pattern TRUSTED = Pattern.compile("https://[a-z0-9.-]+\\.(pinggy-free\\.link|lhr\\.life)");
@@ -64,10 +71,15 @@ public class MainActivity extends Activity {
     private ValueCallback<Uri[]> waitingForFile;
     private GeolocationPermissions.Callback waitingForPlace;
     private String placeFor;
+    private JsPromptResult waitingForNotices;
+    private String noticesFor;
+    private String page = "cgmi";
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        PopUps.prepare(this);
+        if (state == null) choosePage(getIntent());
         FrameLayout root = new FrameLayout(this);
         web = makeWeb();
         setup = makeSetup();
@@ -76,6 +88,20 @@ public class MainActivity extends Activity {
         setContentView(root);
         ask("Looking for the demo...");
         find(true);
+    }
+
+    /** A tapped notice says which page to open. */
+    private boolean choosePage(Intent from) {
+        String link = from == null ? null : from.getStringExtra("link");
+        if (link == null || !PAGE.matcher(link).matches()) return false;
+        page = link;
+        return true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (choosePage(intent) && web.getVisibility() == View.VISIBLE) open(saved());
     }
 
     private String saved() { return getPreferences(MODE_PRIVATE).getString("address", ""); }
@@ -151,7 +177,8 @@ public class MainActivity extends Activity {
         setup.setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         // Pinggy shows a caution page to browsers and offers this header to skip it.
-        web.loadUrl(address + "/admin/cgmi", Collections.singletonMap("X-Pinggy-No-Screen", "1"));
+        web.loadUrl(address + "/admin/" + page, Collections.singletonMap("X-Pinggy-No-Screen", "1"));
+        page = "cgmi";
     }
 
     private void ask(String why) {
@@ -170,7 +197,7 @@ public class MainActivity extends Activity {
         s.setSupportMultipleWindows(false);
         // Pinggy answers anything that looks like a browser with its caution page, even in place of the app's own files.
         // A name of our own on every request gets the real files.
-        s.setUserAgentString("CGMI-Demo-App/4 Android");
+        s.setUserAgentString("CGMI-Demo-App/5 Android");
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         w.setWebViewClient(new WebViewClient() {
             @Override
@@ -202,6 +229,19 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[] { Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION }, LOCATION);
             }
 
+            /** How the page talks to the app about notices: a question that starts with cgmi-app, from the demo itself. All others behave as usual. */
+            @Override
+            public boolean onJsPrompt(WebView view, String url, String question, String who, JsPromptResult answer) {
+                Uri from = Uri.parse(url);
+                if (!question.startsWith("cgmi-app:") || !(from.getScheme() + "://" + from.getAuthority()).equals(saved())) return false;
+                String person = who == null ? "" : who;
+                if (question.equals("cgmi-app:notices-state")) answer.confirm(noticesState(person));
+                else if (question.equals("cgmi-app:notices-on")) turnOnNotices(person, answer);
+                else if (question.equals("cgmi-app:notices-off")) answer.confirm(turnOffNotices());
+                else answer.cancel();
+                return true;
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (waitingForFile != null) waitingForFile.onReceiveValue(null);
@@ -223,6 +263,55 @@ public class MainActivity extends Activity {
         return w;
     }
 
+    private boolean mayNotify() { return getSystemService(NotificationManager.class).areNotificationsEnabled(); }
+
+    /** "on" only for the person who turned it on: a shared phone asks the next one again. */
+    private String noticesState(String person) {
+        if (mayNotify()) return !person.isEmpty() && person.equals(PopUps.kept(this).getString("person", "")) ? "on" : "off";
+        // Before the first question, and after one refusal, Android still lets us ask. Then only the phone's settings help.
+        boolean canAsk = Build.VERSION.SDK_INT >= 33 && (!getPreferences(MODE_PRIVATE).getBoolean("askedNotices", false) || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS));
+        return canAsk ? "off" : "blocked";
+    }
+
+    private void turnOnNotices(String person, JsPromptResult answer) {
+        if (person.isEmpty()) { answer.cancel(); return; }
+        if (waitingForNotices != null) waitingForNotices.cancel();
+        waitingForNotices = answer;
+        noticesFor = person;
+        if (mayNotify()) { register(); return; }
+        if (Build.VERSION.SDK_INT < 33) { answerNotices(null); return; }
+        getPreferences(MODE_PRIVATE).edit().putBoolean("askedNotices", true).apply();
+        requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTICES);
+    }
+
+    /** Gets this phone's token from Firebase. The page then gives it to our server. */
+    private void register() {
+        final JsPromptResult mine = waitingForNotices;
+        clock.postDelayed(new Runnable() {
+            @Override
+            public void run() { if (waitingForNotices == mine) answerNotices(null); }
+        }, 20000);
+        FirebaseMessaging.getInstance().setAutoInitEnabled(true);
+        FirebaseMessaging.getInstance().getToken().addOnCompleteListener(this, task -> { if (waitingForNotices == mine) answerNotices(task.isSuccessful() ? task.getResult() : null); });
+    }
+
+    private void answerNotices(String token) {
+        JsPromptResult answer = waitingForNotices;
+        waitingForNotices = null;
+        if (answer == null) return;
+        if (token == null) { answer.cancel(); return; }
+        PopUps.kept(this).edit().putString("person", noticesFor).putString("token", token).apply();
+        answer.confirm(token);
+    }
+
+    private String turnOffNotices() {
+        String token = PopUps.kept(this).getString("token", "");
+        PopUps.kept(this).edit().clear().apply();
+        FirebaseMessaging.getInstance().setAutoInitEnabled(false);
+        FirebaseMessaging.getInstance().deleteToken();
+        return token;
+    }
+
     /** Approximate is enough to go on: the page then says that distances are rough. */
     private boolean mayLocate() {
         return checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
@@ -230,6 +319,7 @@ public class MainActivity extends Activity {
 
     @Override
     public void onRequestPermissionsResult(int request, String[] names, int[] answers) {
+        if (request == NOTICES && waitingForNotices != null) { if (mayNotify()) register(); else answerNotices(null); return; }
         if (request != LOCATION || waitingForPlace == null) return;
         waitingForPlace.invoke(placeFor, mayLocate(), false);
         waitingForPlace = null;

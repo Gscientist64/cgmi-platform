@@ -209,3 +209,12 @@ Also found:
 - **No delivery reports for WhatsApp yet.** Meta sends them to a public address, which needs the real server. Until then the history shows only that a message was sent.
 - **SMS and WhatsApp are switched on separately** in `MESSAGING_CHANNELS`, each with its own test numbers, price and daily limit.
 - **In-app notifications go to people with a role at the branch.** Pop-ups use the Web Push standard, so they work in a browser or the installed web app, not inside the Android test app.
+
+## 010: Firebase for pop-ups in the Android app (31/12/2026)
+
+- **Why:** a web page inside an Android app cannot receive Web Push. Google's Firebase Cloud Messaging is the usual way, free, and approved by the owner. The Firebase project belongs to the owner.
+- **Google can read these pop-ups.** Web Push is encrypted for the phone, Firebase messages are not. Prayer requests were already kept out of notices, and must stay out.
+- **Nothing is registered with Google until the person taps Turn on.** Analytics is not included.
+- **The server uses Firebase's HTTP v1 API directly,** without Google's server library (`cgmi-core/src/notices/firebase.ts`). The private key is `FIREBASE_KEY` in `.env`.
+- **The page asks the app through a prompt that starts with `cgmi-app:`,** answered only for the demo's own address. No Java object is opened to web pages.
+- **The app is now built with Google's own tools** (Gradle, Android SDK) inside Docker. Debian's older tools cannot read the Firebase library.

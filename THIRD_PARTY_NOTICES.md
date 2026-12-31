@@ -59,3 +59,7 @@ SOFTWARE.
 ## Church locations
 
 `cgmi-core/src/places/churches.json` is made from Overture Maps Foundation places data (CDLA Permissive 2.0) and OpenStreetMap (© OpenStreetMap contributors, Open Database License: https://www.openstreetmap.org/copyright). See `tools/churches/README.md`.
+
+## Firebase Cloud Messaging for Android
+
+In the Android test app only, from version 5. Copyright Google LLC. Firebase's own code is under the Apache License 2.0, https://www.apache.org/licenses/LICENSE-2.0. The Google Play services parts it uses are under the Android Software Development Kit License, https://developer.android.com/studio/terms.
